@@ -71,7 +71,7 @@ function parseClause(s: string): FlockDraft | null {
   if (consumed) return {type:"personal_consumption",quantity:numberOf(consumed[1]),unit:"birds",amount:null,occurred_at:date,description:"Personal consumption: "+numberOf(consumed[1])+" birds",missing:[]};
 
   const sale = s.match(new RegExp("(?:sold|sell)\\s+("+numberPattern+")\\s+(?:birds?|chickens?)?(?:\\s+(?:for|at)\\s+("+moneyPattern+"))?(?:.*?\\b(?:received|got)\\s+("+moneyPattern+"))?"));
-  if (sale) return {type:"bird_sale",quantity:numberOf(sale[1]),unit:"birds",amount:moneyOf(sale[2]||""),payment_received:moneyOf(sale[3]||""),occurred_at:date,description:"Sold "+numberOf(sale[1])+" birds",missing:sale[2]?[]:["amount"]};
+  if (sale) return {type:"bird_sale",quantity:numberOf(sale[1]),unit:"birds",amount:moneyOf(sale[2]||""),payment_received:/(?:no payment|not paid|unpaid|no cash|nothing received|not received)/.test(s)?0:moneyOf(sale[3]||""),occurred_at:date,description:"Sold "+numberOf(sale[1])+" birds",missing:sale[2]?[]:["amount"]};
 
   const personal = s.match(new RegExp("(?:kept|took)\\s+("+numberPattern+")\\s+(?:birds?|chickens?)\\s+(?:for\\s+)?(?:home|personal use)"));
   if (personal) return {type:"personal_consumption",quantity:numberOf(personal[1]),unit:"birds",amount:null,occurred_at:date,description:"Personal consumption: "+numberOf(personal[1])+" birds",missing:[]};
