@@ -38,7 +38,6 @@ export function summarizeBatch(initialBirds:number, events:LedgerEvent[]) {
   const feedClosingValue=feedInventory.every(x=>x.closingValue!==null)?round(feedInventory.reduce((a,x)=>a+Number(x.closingValue),0)):null;
   const saleValue=sum(e=>e.type==="bird_sale"?amount(e):0);
   const otherIncome=sum(e=>e.type==="other_income"?amount(e):0);
-  const cashIn=sum(e=>incomeTypes.has(e.type)?(e.payment_received==null?(e.type==="other_income"?amount(e):0):Number(e.payment_received)):0);
   const knownCashIn=sum(e=>incomeTypes.has(e.type)&&e.payment_received!=null?Number(e.payment_received):0);
   const receivable=sum(e=>e.type==="bird_sale"&&e.payment_received!=null?Math.max(0,amount(e)-Number(e.payment_received)):0);
   const paymentUnknown=sum(e=>e.type==="bird_sale"&&e.payment_received==null?amount(e):0);
@@ -49,9 +48,9 @@ export function summarizeBatch(initialBirds:number, events:LedgerEvent[]) {
   const expenseCashEvents=events.filter(e=>directExpenses.has(e.type)||e.type==="feed_purchase"||e.type==="chick_purchase");
   const cashOut=expenseCashEvents.reduce((a,e)=>a+(e.payment_received==null?0:Number(e.payment_received)),0);
   const unpaidExpenses=expenseCashEvents.reduce((a,e)=>a+(e.payment_received==null?amount(e):Math.max(0,amount(e)-Number(e.payment_received))),0);
-  const economicProfitComplete=birdUnitCost!==null&&feedCost!==null&&birdsRemaining>=0&&feedInventory.every(x=>x.onHand>=0);
+  const economicProfitComplete=birdUnitCost!==null&&feedCost!==null&&initialBirds===0&&addedBirds===0&&birdsRemaining>=0&&feedInventory.every(x=>x.onHand>=0);
   const economicProfit=economicProfitComplete?round(saleValue+otherIncome-Number(chickCOGS)-Number(mortalityLoss)-Number(feedCost)-operatingExpenses):null;
-  const retainedBirdValue=birdUnitCost===null?null:round(Math.max(0,birdsRemaining)*birdUnitCost);
+  const retainedBirdValue=birdUnitCost===null||initialBirds>0||addedBirds>0?null:round(Math.max(0,birdsRemaining)*birdUnitCost);
   const inventoryValue=retainedBirdValue===null||feedClosingValue===null?null:round(retainedBirdValue+feedClosingValue);
   const totalExpenses=round(operatingExpenses+(feedCost??0)+(mortalityLoss??0)+(chickCOGS??0));
   return {
@@ -63,6 +62,8 @@ export function summarizeBatch(initialBirds:number, events:LedgerEvent[]) {
     retained_bird_value:retainedBirdValue,closing_inventory_value:inventoryValue,economic_profit:economicProfit,
     economic_profit_complete:economicProfitComplete,profit_blockers:[
       ...(birdUnitCost===null?["Record priced chick purchases to value birds."]:[]),
+      ...(initialBirds>0?["Opening birds need an opening cost valuation before profit can be final."]:[]),
+      ...(addedBirds>0?["Added/transferred-in birds need a recorded cost basis before profit can be final."]:[]),
       ...(feedCost===null?["Record feed purchases with quantities and consistent units to value feed used."]:[]),
       ...(birdsRemaining<0?["Bird movements exceed available birds."]:[]),
       ...(feedInventory.some(x=>x.onHand<0)?["Feed usage exceeds purchases for at least one unit."]:[])
