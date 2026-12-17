@@ -26,6 +26,12 @@ The training script now holds out entire phrase templates per class for validati
 
 The checked-in artifact's old random-split score was removed because it was not a reliable metric. Retrain the artifact to produce the new held-out-template metric. Never advertise that synthetic metric as real-world accuracy.
 
+## First held-out-template evaluation
+
+A fresh CPU training run using the revised template-held-out split produced **60.62% overall accuracy** on 3,840 synthetic held-out examples. At the current 0.85 softmax threshold, it accepted 59.53% of examples and was correct on 76.20% of those accepted examples. Several classes performed poorly, including bird additions, equipment, personal consumption, vaccination, and general expenses.
+
+This is not good enough for autonomous record creation. The newly trained evaluation artifact was not promoted over the checked-in model. The checked-in weights have no trustworthy real-world accuracy score. FlockTiny must remain a draft suggestion only, with farmer review and correction, until a real, independently labelled farm dataset demonstrates materially better per-class performance.
+
 ## Current limitations
 
 - No real farmer correction dataset has been collected yet.
