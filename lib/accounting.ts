@@ -1,71 +1,116 @@
 export type LedgerEvent = {
-  type:string; quantity:number|null; unit:string|null; amount:number|null;
-  payment_received?:number|null; occurred_at?:string; description?:string;
+  type:string;
+  quantity:number|null;
+  unit:string|null;
+  amount:number|null;
+  payment_received?:number|null;
+  occurred_at?:string;
+  description?:string;
 };
+
 const directExpenses=new Set(["vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense"]);
 const incomeTypes=new Set(["bird_sale","other_income"]);
 const round=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 
-export function summarizeBatch(initialBirds:number, events:LedgerEvent[]) {
-  const sum=(fn:(e:LedgerEvent)=>number)=>events.reduce((a,e)=>a+fn(e),0);
+export function summarizeBatch(initialBirds:number,events:LedgerEvent[]) {
+  const sum=(fn:(e:LedgerEvent)=>number)=>events.reduce((total,event)=>total+fn(event),0);
   const qty=(e:LedgerEvent)=>Number(e.quantity||0);
   const amount=(e:LedgerEvent)=>Number(e.amount||0);
+
   const purchasedBirds=sum(e=>e.type==="chick_purchase"?qty(e):0);
   const addedBirds=sum(e=>e.type==="birds_added"||e.type==="transfer_in"?qty(e):0);
   const deaths=sum(e=>e.type==="mortality"?qty(e):0);
   const soldBirds=sum(e=>e.type==="bird_sale"?qty(e):0);
   const consumedBirds=sum(e=>e.type==="personal_consumption"?qty(e):0);
   const transferredBirds=sum(e=>e.type==="transfer_out"?qty(e):0);
-  const birdsRemaining=initialBirds+purchasedBirds+addedBirds-deaths-soldBirds-consumedBirds-transferredBirds;
+  const totalAcquiredBirds=initialBirds+purchasedBirds+addedBirds;
+  const birdsRemaining=totalAcquiredBirds-deaths-soldBirds-consumedBirds-transferredBirds;
+
   const chickCost=sum(e=>e.type==="chick_purchase"?amount(e):0);
   const pricedBirdQty=sum(e=>e.type==="chick_purchase"&&e.amount!=null?qty(e):0);
-  const birdUnitCost=pricedBirdQty?chickCost/pricedBirdQty:null;
+
   const feedPurchases=events.filter(e=>e.type==="feed_purchase"&&e.quantity!=null);
   const feedUses=events.filter(e=>e.type==="feed_used"&&e.quantity!=null);
+  const hasFeedRecords=feedPurchases.length+feedUses.length>0;
   const feedUnits=[...new Set([...feedPurchases,...feedUses].map(e=>e.unit||"unspecified"))];
   const feedInventory=feedUnits.map(unit=>{
     const bought=feedPurchases.filter(e=>(e.unit||"unspecified")===unit);
     const used=feedUses.filter(e=>(e.unit||"unspecified")===unit);
-    const boughtQty=bought.reduce((a,e)=>a+qty(e),0),usedQty=used.reduce((a,e)=>a+qty(e),0);
-    const boughtValue=bought.reduce((a,e)=>a+amount(e),0);
+    const boughtQty=bought.reduce((n,e)=>n+qty(e),0);
+    const usedQty=used.reduce((n,e)=>n+qty(e),0);
+    const boughtValue=bought.reduce((n,e)=>n+amount(e),0);
     const unitCost=boughtQty?boughtValue/boughtQty:null;
-    return {unit,bought:boughtQty,used:usedQty,onHand:round(boughtQty-usedQty),unitCost:unitCost===null?null:round(unitCost),closingValue:unitCost===null?null:round(Math.max(0,boughtQty-usedQty)*unitCost),consumedValue:unitCost===null?null:round(usedQty*unitCost)};
+    return {
+      unit,bought:boughtQty,used:usedQty,onHand:round(boughtQty-usedQty),
+      unitCost:unitCost===null?null:round(unitCost),
+      closingValue:unitCost===null?null:round(Math.max(0,boughtQty-usedQty)*unitCost),
+      consumedValue:unitCost===null?null:round(usedQty*unitCost)
+    };
   });
-  const hasFeedRecords=events.some(e=>e.type==="feed_purchase"||e.type==="feed_used");
-  const feedConsumedValue=hasFeedRecords&&feedInventory.every(x=>x.consumedValue!==null)?round(feedInventory.reduce((a,x)=>a+Number(x.consumedValue),0)):null;
-  const feedClosingValue=feedInventory.every(x=>x.closingValue!==null)?round(feedInventory.reduce((a,x)=>a+Number(x.closingValue),0)):null;
+  const feedConsumedValue=hasFeedRecords&&feedInventory.every(x=>x.consumedValue!==null)
+    ?round(feedInventory.reduce((n,x)=>n+Number(x.consumedValue),0)):null;
+  const feedClosingValue=hasFeedRecords&&feedInventory.every(x=>x.closingValue!==null)
+    ?round(feedInventory.reduce((n,x)=>n+Number(x.closingValue),0)):null;
+
   const saleValue=sum(e=>e.type==="bird_sale"?amount(e):0);
   const otherIncome=sum(e=>e.type==="other_income"?amount(e):0);
-  const knownCashIn=sum(e=>incomeTypes.has(e.type)&&e.payment_received!=null?Number(e.payment_received):0);
+  const cashReceived=sum(e=>incomeTypes.has(e.type)&&e.payment_received!=null?Number(e.payment_received):0);
   const receivable=sum(e=>e.type==="bird_sale"&&e.payment_received!=null?Math.max(0,amount(e)-Number(e.payment_received)):0);
   const paymentUnknown=sum(e=>e.type==="bird_sale"&&e.payment_received==null?amount(e):0);
   const operatingExpenses=sum(e=>directExpenses.has(e.type)?amount(e):0);
-  const chickCOGS=birdUnitCost===null?null:round(soldBirds*birdUnitCost);
+
+  const productionCostPool=feedConsumedValue===null?null:round(chickCost+feedConsumedValue+operatingExpenses);
+  const birdUnitCost=productionCostPool!==null&&totalAcquiredBirds>0&&initialBirds===0&&addedBirds===0&&pricedBirdQty===purchasedBirds
+    ?productionCostPool/totalAcquiredBirds:null;
+  const soldBirdCost=birdUnitCost===null?null:round(soldBirds*birdUnitCost);
   const mortalityLoss=birdUnitCost===null?null:round(deaths*birdUnitCost);
-  const feedCost=feedConsumedValue;
+  const retainedBirdValue=birdUnitCost===null?null:round(Math.max(0,birdsRemaining)*birdUnitCost);
+  const personalConsumptionValue=birdUnitCost===null?null:round(consumedBirds*birdUnitCost);
+  const transferredOutValue=birdUnitCost===null?null:round(transferredBirds*birdUnitCost);
+  const economicProfitComplete=birdUnitCost!==null&&feedConsumedValue!==null&&feedClosingValue!==null&&birdsRemaining>=0&&feedInventory.every(x=>x.onHand>=0);
+  const economicProfit=economicProfitComplete
+    ?round(saleValue+otherIncome-Number(soldBirdCost)-Number(mortalityLoss)):null;
+
   const expenseCashEvents=events.filter(e=>directExpenses.has(e.type)||e.type==="feed_purchase"||e.type==="chick_purchase");
-  const cashOut=expenseCashEvents.reduce((a,e)=>a+(e.payment_received==null?0:Number(e.payment_received)),0);
-  const unpaidExpenses=expenseCashEvents.reduce((a,e)=>a+(e.payment_received==null?amount(e):Math.max(0,amount(e)-Number(e.payment_received))),0);
-  const economicProfitComplete=birdUnitCost!==null&&feedCost!==null&&initialBirds===0&&addedBirds===0&&birdsRemaining>=0&&feedInventory.every(x=>x.onHand>=0);
-  const economicProfit=economicProfitComplete?round(saleValue+otherIncome-Number(chickCOGS)-Number(mortalityLoss)-Number(feedCost)-operatingExpenses):null;
-  const retainedBirdValue=birdUnitCost===null||initialBirds>0||addedBirds>0?null:round(Math.max(0,birdsRemaining)*birdUnitCost);
-  const inventoryValue=retainedBirdValue===null||feedClosingValue===null?null:round(retainedBirdValue+feedClosingValue);
-  const totalExpenses=round(operatingExpenses+(feedCost??0)+(mortalityLoss??0)+(chickCOGS??0));
+  const cashPaid=expenseCashEvents.reduce((n,e)=>n+(e.payment_received==null?0:Number(e.payment_received)),0);
+  const unpaidExpenses=expenseCashEvents.reduce((n,e)=>n+(e.payment_received==null?amount(e):Math.max(0,amount(e)-Number(e.payment_received))),0);
+  const averageSalePrice=soldBirds?round(saleValue/soldBirds):null;
+  const breakEvenSalePrice=soldBirds&&soldBirdCost!==null&&mortalityLoss!==null
+    ?round((soldBirdCost+mortalityLoss)/soldBirds):null;
+  const feedPerBird=totalAcquiredBirds>0
+    ?feedInventory.map(x=>({unit:x.unit,quantityPerBird:round(x.used/totalAcquiredBirds)})):[];
+  const closingInventoryValue=retainedBirdValue===null||feedClosingValue===null
+    ?null:round(retainedBirdValue+feedClosingValue);
+  const recognisedCosts=soldBirdCost===null||mortalityLoss===null
+    ?round(operatingExpenses+(feedConsumedValue??0)):round(soldBirdCost+mortalityLoss);
+
+  const profitBlockers=[
+    ...(purchasedBirds===0?["Record a priced chick purchase to establish the flock's bird cost."]:[]),
+    ...(pricedBirdQty!==purchasedBirds?["Every chick purchase needs a quantity and purchase amount."]:[]),
+    ...(initialBirds>0?["Opening birds need an opening cost valuation; start with 0 opening birds and record purchases if you want automatic valuation."]:[]),
+    ...(addedBirds>0?["Added or transferred-in birds need a cost basis before batch profit can be final."]:[]),
+    ...(!hasFeedRecords?["Record feed purchases and feed usage to value feed consumption and closing stock."]:[]),
+    ...(feedConsumedValue===null&&hasFeedRecords?["Feed usage cannot be valued until purchases exist in matching units."]:[]),
+    ...(birdsRemaining<0?["Bird movements exceed available birds."]:[]),
+    ...(feedInventory.some(x=>x.onHand<0)?["Feed usage exceeds purchases for at least one unit."]:[])
+  ];
+
   return {
-    birds_remaining:birdsRemaining,purchased_birds:purchasedBirds,added_birds:addedBirds,deaths,sold_birds:soldBirds,consumed_birds:consumedBirds,transferred_birds:transferredBirds,
-    total_expenses:totalExpenses,sales_value:round(saleValue+otherIncome),cash_received:round(knownCashIn),receivable:round(receivable),payment_unknown:round(paymentUnknown),
-    cash_paid:round(cashOut),unpaid_expenses:round(unpaidExpenses),net_cash_movement:round(knownCashIn-cashOut),
-    feed_inventory:feedInventory,feed_consumed_value:feedCost,feed_closing_value:feedClosingValue,
-    chick_cost:round(chickCost),bird_unit_cost:birdUnitCost===null?null:round(birdUnitCost),sold_bird_cost:chickCOGS,mortality_loss:mortalityLoss,
-    retained_bird_value:retainedBirdValue,closing_inventory_value:inventoryValue,economic_profit:economicProfit,
-    economic_profit_complete:economicProfitComplete,profit_blockers:[
-      ...(birdUnitCost===null?["Record priced chick purchases to value birds."]:[]),
-      ...(initialBirds>0?["Opening birds need an opening cost valuation before profit can be final."]:[]),
-      ...(addedBirds>0?["Added/transferred-in birds need a recorded cost basis before profit can be final."]:[]),
-      ...(feedCost===null?["Record feed purchases with quantities and consistent units to value feed used."]:[]),
-      ...(birdsRemaining<0?["Bird movements exceed available birds."]:[]),
-      ...(feedInventory.some(x=>x.onHand<0)?["Feed usage exceeds purchases for at least one unit."]:[])
-    ],
-    mortality_rate:initialBirds+purchasedBirds+addedBirds>0?round(deaths/(initialBirds+purchasedBirds+addedBirds)*100):0
+    birds_remaining:birdsRemaining,purchased_birds:purchasedBirds,added_birds:addedBirds,
+    deaths,sold_birds:soldBirds,consumed_birds:consumedBirds,transferred_birds:transferredBirds,
+    total_expenses:recognisedCosts,sales_value:round(saleValue+otherIncome),
+    cash_received:round(cashReceived),receivable:round(receivable),payment_unknown:round(paymentUnknown),
+    cash_paid:round(cashPaid),unpaid_expenses:round(unpaidExpenses),
+    net_cash_movement:round(cashReceived-cashPaid),
+    feed_inventory:feedInventory,feed_consumed_value:feedConsumedValue,feed_closing_value:feedClosingValue,
+    chick_cost:round(chickCost),production_cost_pool:productionCostPool,
+    bird_unit_cost:birdUnitCost===null?null:round(birdUnitCost),
+    sold_bird_cost:soldBirdCost,mortality_loss:mortalityLoss,
+    retained_bird_value:retainedBirdValue,personal_consumption_value:personalConsumptionValue,
+    transferred_out_value:transferredOutValue,closing_inventory_value:closingInventoryValue,
+    economic_profit:economicProfit,economic_profit_complete:economicProfitComplete,
+    average_sale_price:averageSalePrice,break_even_sale_price:breakEvenSalePrice,
+    feed_per_bird:feedPerBird,profit_blockers:profitBlockers,
+    mortality_rate:totalAcquiredBirds>0?round(deaths/totalAcquiredBirds*100):0
   };
 }
