@@ -30,6 +30,7 @@ test("recognises local shorthand and vaccination spend",()=>{
   const result=parseFlockEntry("vaccination paid 5k");
   assert.equal(result.events[0].type,"vaccination");
   assert.equal(result.events[0].amount,5000);
+  assert.equal(result.events[0].payment_received,5000);
 });
 
 test("separates feed purchase from feed usage",()=>{
