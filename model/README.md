@@ -5,7 +5,7 @@ FlockTiny is a small, Flock OS-specific text classifier trained from scratch. It
 ## Runtime
 
 - Architecture: token embedding (16 dimensions), mean pooling, 24-unit ReLU hidden layer, 19-way classifier.
-- Parameters: 4,307.
+- Parameters: 4,019.
 - Quantization: signed int8 weights with per-tensor scales.
 - Artifact: `lib/flock-tiny-model.json`.
 - Runtime: `lib/flock-tiny.ts`, loaded inside the Next.js server process.
