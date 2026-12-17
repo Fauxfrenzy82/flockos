@@ -1,15 +1,10 @@
-name: Train FlockTiny
+name: Train FlockTiny candidate
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "model/train.py"
-      - ".github/workflows/train-flock-tiny.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   train:
@@ -20,12 +15,17 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --no-cache-dir torch numpy
-      - run: python model/train.py --output lib/flock-tiny-model.json
-      - name: Commit trained model artifact
+      - name: Train isolated candidate
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/flock-tiny-model.json
-          git commit -m "Train FlockTiny micro-model" || exit 0
-          git pull --rebase origin main
-          git push
+          if [ -f model/data/farm-labelled.jsonl ]; then
+            python model/train.py --dataset model/data/farm-labelled.jsonl --output /tmp/flock-tiny-candidate.json
+          else
+            python model/train.py --output /tmp/flock-tiny-candidate.json
+          fi
+      - name: Upload candidate for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: flock-tiny-candidate
+          path: /tmp/flock-tiny-candidate.json
+          if-no-files-found: error
+          retention-days: 14
