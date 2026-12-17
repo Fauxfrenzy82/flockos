@@ -6,6 +6,17 @@ A broiler-first flock and farm ledger. Natural-language entries are interpreted 
 - Next.js App Router + TypeScript
 - Neon PostgreSQL
 - Vercel deployment
-- Optional Qwen-compatible AI extraction endpoint
+- Flock-specific deterministic parser with multi-event splitting, UGX shorthand, number words, date hints, and explicit unmatched-language prompts
+- Optional CPU-hosted model via llama.cpp using schema-constrained JSON and the OpenAI-compatible chat endpoint
 
-See `.env.example` for configuration.
+## Intelligence architecture
+1. Farmer submits a journal entry with the selected active batch.
+2. The deterministic parser extracts known poultry activities and provides unmatched phrases for clarification.
+3. If configured, the model receives the entry, deterministic hints, and active batch bird count. It may interpret flexible phrasing but cannot calculate accounts.
+4. Model output is checked against event types and numeric constraints. Invalid suggestions are excluded; sale cash is never inferred from sale value.
+5. The farmer edits and explicitly confirms each event before it is written to Neon.
+
+The rules engine works without a model key. A model endpoint must be protected with `LLAMA_API_KEY` and connected through `FLOCK_MODEL_URL` plus `FLOCK_MODEL_API_KEY`. See [inference/README.md](inference/README.md) before provisioning the optional inference service.
+
+## Checks
+Run `npm run typecheck`, `npm run test:intelligence`, and `npm run build`.
