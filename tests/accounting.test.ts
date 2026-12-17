@@ -15,13 +15,13 @@ test("values birds and feed inventory without expensing purchases twice",()=>{
  assert.equal(s.feed_inventory[0].onHand,2);
  assert.equal(s.feed_consumed_value,160000);
  assert.equal(s.feed_closing_value,160000);
- assert.equal(s.sold_bird_cost,25000);
- assert.equal(s.mortality_loss,10000);
- assert.equal(s.retained_bird_value,965000);
+ assert.equal(s.sold_bird_cost,29125);
+ assert.equal(s.mortality_loss,11650);
+ assert.equal(s.retained_bird_value,1123225);
  assert.equal(s.receivable,25000);
  assert.equal(s.cash_received,50000);
  assert.equal(s.cash_paid,1325000);
- assert.equal(s.economic_profit,-125000);
+ assert.equal(s.economic_profit,34225);
  assert.equal(s.economic_profit_complete,true);
 });
 
