@@ -94,3 +94,15 @@ test("FlockTiny does not read a bird count as the sale amount",()=>{
   assert.equal(result.events[0]?.quantity,3);
   assert.equal(result.events[0]?.amount,50000);
 });
+
+test("marks a buyer-owes sale as explicitly unpaid",()=>{
+  const result=parseFlockEntry("sold 3 chickens for 50k, buyer owes");
+  assert.equal(result.events[0]?.amount,50000);
+  assert.equal(result.events[0]?.payment_received,0);
+});
+
+test("marks an informal credit sale as explicitly unpaid",()=>{
+  const result=parseFlockEntry("the market buyer owes 50k for 3 chickens");
+  assert.equal(result.events[0]?.amount,50000);
+  assert.equal(result.events[0]?.payment_received,0);
+});
