@@ -114,7 +114,7 @@ const schema = {
   type:"object",additionalProperties:false,required:["events","clarifications"],
   properties:{
     events:{type:"array",items:{type:"object",additionalProperties:false,required:["type","quantity","unit","amount","payment_received","occurred_at","description","missing"],properties:{
-      type:{type:"string",enum:[...FLOCK_EVENT_TYPES]},quantity:{type:["number","null"],minimum:0},unit:{type:["string","null"]},amount:{type:["number","null"],minimum:0},payment_received:{type:["number","null"],minimum:0},occurred_at:{type:"string"},description:{type:"string"},missing:{type:"array",items:{type:"string"]}
+      type:{type:"string",enum:[...FLOCK_EVENT_TYPES]},quantity:{type:["number","null"],minimum:0},unit:{type:["string","null"]},amount:{type:["number","null"],minimum:0},payment_received:{type:["number","null"],minimum:0},occurred_at:{type:"string"},description:{type:"string"},missing:{type:"array",items:{type:"string"}}
     }}},
     clarifications:{type:"array",items:{type:"string"}}
   }
