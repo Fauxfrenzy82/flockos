@@ -20,7 +20,7 @@ if(path==="dashboard"&&method==="GET"){
   const own=events.filter((e:any)=>e.batch_id===b.id);
   return {...b,...summarizeBatch(Number(b.initial_birds),own as any,b.opening_bird_value==null?null:Number(b.opening_bird_value))};
  });
- return NextResponse.json({batches:enriched,events:events.slice(0,200),aiEnabled:!!process.env.FLOCK_MODEL_URL,intelligenceMode:process.env.FLOCK_MODEL_URL?"model":"rules"});
+ return NextResponse.json({batches:enriched,events:events.slice(0,200),aiEnabled:true,intelligenceMode:"flock-tiny"});
 }
 if(path==="batches"&&method==="POST"){const b=await req.json(),name=String(b.name||"").trim(),n=Number(b.initial_birds),opening=b.opening_bird_value==null||b.opening_bird_value===""?null:Number(b.opening_bird_value);if(!name||!Number.isInteger(n)||n<0||(opening!==null&&(!Number.isFinite(opening)||opening<0)))return NextResponse.json({error:"Enter a batch name and valid opening bird values."},{status:400});const rows=await db.query("INSERT INTO batches(name,start_date,initial_birds,opening_bird_value) VALUES($1,COALESCE($2::date,CURRENT_DATE),$3,$4) RETURNING *",[name,b.start_date||null,n,opening]);return NextResponse.json({batch:rows[0]},{status:201});}
 if(path==="batches"&&method==="PATCH"){
