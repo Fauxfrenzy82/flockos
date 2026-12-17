@@ -147,60 +147,15 @@ export function parseFlockEntry(input: string): {events:FlockDraft[]; unmatched:
   return {events,unmatched,source:usedModel?"flock-tiny":"rules"};
 }
 
-const schema = {
-  type:"object",additionalProperties:false,required:["events","clarifications"],
-  properties:{
-    events:{type:"array",items:{type:"object",additionalProperties:false,required:["type","quantity","unit","amount","payment_received","occurred_at","description","missing"],properties:{
-      type:{type:"string",enum:[...FLOCK_EVENT_TYPES]},quantity:{type:["number","null"],minimum:0},unit:{type:["string","null"]},amount:{type:["number","null"],minimum:0},payment_received:{type:["number","null"],minimum:0},occurred_at:{type:"string"},description:{type:"string"},missing:{type:"array",items:{type:"string"}}
-    }}},
-    clarifications:{type:"array",items:{type:"string"}}
-  }
-};
-
-export async function interpretFlockEntry(input: string, context?: {batchName:string; birdsRemaining:number}) {
-  const parsed = parseFlockEntry(input);
-  const modelUrl = process.env.FLOCK_MODEL_URL || "";
-  const endpoint = modelUrl.replace(/\/+$/,"");
-  const apiKey = process.env.FLOCK_MODEL_API_KEY || "";
-  if (modelUrl && !apiKey) return {...parsed,source:"rules" as const,clarifications:["The model endpoint is configured without an API key. Connect it securely before enabling model calls."],notice:"Secure model connection required · deterministic parser remains active."};
-  if (!endpoint) return {...parsed,source:"rules" as const,clarifications:parsed.unmatched.length?["I could not confidently interpret: "+parsed.unmatched.join("; ")+". Please rephrase or enter the activity manually."]:[],notice:"Flock rules engine · review every draft before saving."};
-  try {
-    const r = await fetch(endpoint.endsWith("/chat/completions")?endpoint:endpoint+"/chat/completions",{
-      method:"POST",headers:{"Content-Type":"application/json",...(apiKey?{Authorization:"Bearer "+apiKey}:{})},
-      body:JSON.stringify({model:process.env.FLOCK_MODEL_NAME||process.env.QWEN_MODEL||"local-flock-model",temperature:0,response_format:{type:"json_schema",json_schema:{name:"flock_entry",strict:true,schema}},messages:[
-        {role:"system",content:"You extract broiler-farm events for Uganda. Return only schema-valid JSON. Parse every activity, including several activities in one message. Never calculate accounting totals or infer missing facts. Use UGX integer amounts; k/thousand=1000, m/million=1000000. For sales, amount is total sale value and payment_received is only cash actually received. Feed purchase is an expense; feed usage is not a second expense. Personal consumption is not a sale. Use today's date "+today()+". If a fact is ambiguous, put a question in clarifications and leave the field null. Known event types: "+FLOCK_EVENT_TYPES.join(", ")+". Active batch context: "+(context?JSON.stringify(context):"not supplied")+". Do not assume a proposed sale is valid merely because it was mentioned; if its quantity conflicts with remaining birds, ask for clarification. Deterministic hints already extracted: "+JSON.stringify(parsed.events)},
-        {role:"user",content:input}
-      ]})
-    });
-    if(!r.ok) throw new Error("model returned "+r.status);
-    const body=await r.json();
-    const raw=body.choices?.[0]?.message?.content;
-    const result=typeof raw==="string"?JSON.parse(raw):raw;
-    if(!result||!Array.isArray(result.events)||!Array.isArray(result.clarifications)) throw new Error("invalid model response");
-    const clarifications:string[]=[...result.clarifications];
-    const birdTypes=["chick_purchase","birds_added","mortality","bird_sale","personal_consumption","transfer_out","transfer_in"];
-    const valid=result.events.filter((e:any)=>{
-      if(!FLOCK_EVENT_TYPES.includes(e.type)||typeof e.description!=="string"||!e.description.trim()) return false;
-      for(const v of [e.quantity,e.amount,e.payment_received]) if(v!==null&&v!==undefined&&(typeof v!=="number"||!Number.isFinite(v)||v<0)) return false;
-      if(e.quantity!==null&&e.quantity!==undefined&&e.quantity===0) return false;
-      if(birdTypes.includes(e.type)&&e.quantity!==null&&e.quantity!==undefined&&!Number.isInteger(e.quantity)) return false;
-      return true;
-    }).map((e:any)=>{
-      const amount=e.amount==null?null:Number(e.amount);
-      let received=e.payment_received==null?null:Number(e.payment_received);
-      if(e.type==="bird_sale"&&received!==null&&amount!==null&&received>amount){
-        clarifications.push("Cash received was greater than the sale value; payment received was left blank for correction.");
-        received=null;
-      }
-      const missing=Array.isArray(e.missing)?[...e.missing]:[];
-      if(["bird_sale","chick_purchase","feed_purchase","vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense","other_income"].includes(e.type)&&amount===null&&!missing.includes("amount")) missing.push("amount");
-      if(["chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale","personal_consumption","transfer_out","transfer_in"].includes(e.type)&&e.quantity==null&&!missing.includes("quantity")) missing.push("quantity");
-      const date=typeof e.occurred_at==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.occurred_at)&&!Number.isNaN(Date.parse(e.occurred_at+"T00:00:00Z"))?e.occurred_at:today();
-      return {...e,quantity:e.quantity==null?null:Number(e.quantity),amount,payment_received:received,occurred_at:date,missing};
-    });
-    if(valid.length!==result.events.length) clarifications.push("One or more model suggestions failed Flock's value checks and were excluded. Please re-enter those details.");
-    return {events:valid,unmatched:parsed.unmatched,clarifications,source:"model" as const,notice:"Flock intelligence model · validate the editable draft before saving."};
-  } catch {
-    return {...parsed,source:"rules" as const,clarifications:["The language model was unavailable or returned invalid data. Showing deterministic matches only.",...parsed.unmatched.map(x=>"Please clarify: "+x)],notice:"Rules engine fallback · no model result was trusted."};
-  }
+export async function interpretFlockEntry(input:string, context?:{batchName:string;birdsRemaining:number}) {
+  void context;
+  const parsed=parseFlockEntry(input);
+  const clarifications=parsed.unmatched.map(part=>"I could not confidently interpret: "+part+". Please rephrase or enter the activity manually.");
+  return {
+    ...parsed,
+    clarifications,
+    notice:parsed.source==="flock-tiny"
+      ?"FlockTiny local model + deterministic value extraction · review every draft before saving."
+      :"Flock rules engine · review every draft before saving."
+  };
 }
