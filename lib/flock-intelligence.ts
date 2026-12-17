@@ -56,10 +56,10 @@ function clauses(input: string): string[] {
 function parseClause(s: string): FlockDraft | null {
   const date = eventDate(s);
   const add = s.match(new RegExp("(?:bought|purchased|got|received)\\s+("+numberPattern+")\\s+(?:new\\s+)?(chicks?|birds?|chickens?)(?:\\s+(?:for|at|costing)\\s+("+moneyPattern+"))?"));
-  if (add) const value=moneyOf(add[3]||""); return {type:"chick_purchase",quantity:numberOf(add[1]),unit:"birds",amount:value,payment_received:/\\bpaid\\b/.test(s)&&value!==null?value:null,occurred_at:date,description:"Bought "+numberOf(add[1])+" chicks",missing:add[3]?[]:["amount"]};
+  if (add) { const value=moneyOf(add[3]||""); return {type:"chick_purchase",quantity:numberOf(add[1]),unit:"birds",amount:value,payment_received:/\bpaid\b/.test(s)&&value!==null?value:null,occurred_at:date,description:"Bought "+numberOf(add[1])+" chicks",missing:add[3]?[]:["amount"]}; }
 
   const feedBuy = s.match(new RegExp("(?:bought|purchased|got)\\s+("+numberPattern+")\\s*(bags?|kgs?|kg)\\s+(?:of\\s+)?feed(?:\\s+(?:for|at|costing)\\s+("+moneyPattern+"))?"));
-  if (feedBuy) const value=moneyOf(feedBuy[3]||""); return {type:"feed_purchase",quantity:numberOf(feedBuy[1]),unit:/bag/.test(feedBuy[2])?"bags":"kg",amount:value,payment_received:/\\bpaid\\b/.test(s)&&value!==null?value:null,occurred_at:date,description:"Bought "+numberOf(feedBuy[1])+" "+feedBuy[2]+" feed",missing:feedBuy[3]?[]:["amount"]};
+  if (feedBuy) { const value=moneyOf(feedBuy[3]||""); return {type:"feed_purchase",quantity:numberOf(feedBuy[1]),unit:/bag/.test(feedBuy[2])?"bags":"kg",amount:value,payment_received:/\bpaid\b/.test(s)&&value!==null?value:null,occurred_at:date,description:"Bought "+numberOf(feedBuy[1])+" "+feedBuy[2]+" feed",missing:feedBuy[3]?[]:["amount"]}; }
 
   const feedUse = s.match(new RegExp("(?:used|fed|consumed)\\s+("+numberPattern+")\\s*(bags?|kgs?|kg)\\s+(?:of\\s+)?feed"));
   if (feedUse) return {type:"feed_used",quantity:numberOf(feedUse[1]),unit:/bag/.test(feedUse[2])?"bags":"kg",amount:null,occurred_at:date,description:"Used "+numberOf(feedUse[1])+" "+feedUse[2]+" feed",missing:[]};
@@ -93,7 +93,7 @@ function parseClause(s: string): FlockDraft | null {
     const reversed = /^(vaccination|vaccine|medicine|drugs|transport|labour|labor|electricity|power|water|bedding|sawdust|equipment|repairs)$/.test(expense[1]);
     const category = reversed ? expense[1] : expense[2];
     const value = reversed ? expense[2] : expense[1];
-    const total=moneyOf(value); return {type:expenseWords[category],quantity:null,unit:null,amount:total,payment_received:/\\bpaid\\b|\\bspent\\b/.test(s)&&total!==null?total:null,occurred_at:date,description:category+" expense",missing:[]};
+    const total=moneyOf(value); return {type:expenseWords[category],quantity:null,unit:null,amount:total,payment_received:/\bpaid\b|\bspent\b/.test(s)&&total!==null?total:null,occurred_at:date,description:category+" expense",missing:[]};
   }
   return null;
 }
