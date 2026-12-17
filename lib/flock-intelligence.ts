@@ -111,7 +111,7 @@ function modelDraft(part:string):FlockDraft|null {
     ?part.match(new RegExp("(?:for|at|costing|worth|cost|of)\\s+"+moneyPatternLocal,"i"))
     :type==="other_income"
       ?part.match(new RegExp("(?:received|earned|of|for)\\s+"+moneyPatternLocal,"i"))
-      :part.match(new RegExp("(?:for|at|costing|worth|cost|paid|spent|expense(?:\\s+was)?)\\s+"+moneyPatternLocal,"i"))||part.match(/(?:UGX\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)\\b/i);
+      :part.match(new RegExp("(?:for|at|costing|worth|cost|paid|spent|expense(?:\\s+was)?)\\s+"+moneyPatternLocal,"i"))||part.match(/((?:UGX\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)\\b)/i);
   const amount=amountContext?moneyOf(amountContext[1]):null;
   let payment_received:number|null=null;
   if(type==="bird_sale") {
