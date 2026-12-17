@@ -104,11 +104,15 @@ function modelDraft(part:string):FlockDraft|null {
   if(!prediction||prediction.type==="unknown") return null;
   const type=prediction.type as FlockEventType;
   const quantityTypes:FlockEventType[]=["chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale","personal_consumption","transfer_in","transfer_out"];
-  const qtyMatch=part.toLowerCase().match(/\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\b/);
+  const countToken="(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)";
+  const feedCount=part.toLowerCase().match(new RegExp("\\b"+countToken+"\\s*(bags?|sacks?|kg|kgs|kilos?|kilograms?)\\b","i"));
+  const birdCount=part.toLowerCase().match(new RegExp("\\b"+countToken+"\\s+(?:(?:young|new|day[- ]old|broiler)\\s+){0,3}(birds?|chicks?|chickens?|broilers?)\\b","i"));
+  const qtyMatch=(type==="feed_purchase"||type==="feed_used")?feedCount:birdCount;
   const quantity=quantityTypes.includes(type)&&qtyMatch?numberOf(qtyMatch[1]):null;
   const moneyPatternLocal="((?:UGX\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)?)";
+  const saleValueMatch=part.match(new RegExp("(?:for|at|costing|worth|cost|sale(?:\\s+of)?|total(?:\\s+of)?)\\s+"+moneyPatternLocal+"(?!\\s*(?:birds?|chickens?|chicks?|broilers?|bags?|sacks?|kg|kilos?)\\b)","i"));
   const amountContext=type==="bird_sale"
-    ?part.match(new RegExp("(?:for|at|costing|worth|cost|of)\\s+"+moneyPatternLocal,"i"))
+    ?saleValueMatch
     :type==="other_income"
       ?part.match(new RegExp("(?:received|earned|of|for)\\s+"+moneyPatternLocal,"i"))
       :part.match(new RegExp("(?:for|at|costing|worth|cost|paid|spent|expense(?:\\s+was)?)\\s+"+moneyPatternLocal,"i"))||part.match(/((?:UGX\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)\\b)/i);
