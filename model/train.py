@@ -32,22 +32,30 @@ MONEY=["5k","10k","15k","20k","35k","50k","75k","100k","120k","250k","320k","500
 
 def tokens(s): return re.findall(r"[a-z]+|\d+(?:\.\d+)?",s.lower())
 def build_data():
-    rows=[]
+    train_rows, valid_rows = [], []
     for label, templates in TEMPLATES.items():
-        for template in templates:
+        shuffled = list(templates)
+        random.shuffle(shuffled)
+        cut = max(1, int(len(shuffled) * 0.8))
+        train_templates, valid_templates = shuffled[:cut], shuffled[cut:]
+        for template, destination in (
+            *((t, train_rows) for t in train_templates),
+            *((t, valid_rows) for t in valid_templates),
+        ):
             for _ in range(120):
                 sentence=template.format(n=random.choice(NUMS),money=random.choice(MONEY))
                 sentence=random.choice(["","today ","yesterday ","we ","I "])+sentence
-                rows.append((sentence,label))
-    random.shuffle(rows)
-    return rows
+                destination.append((sentence,label))
+    random.shuffle(train_rows)
+    random.shuffle(valid_rows)
+    return train_rows, valid_rows
 
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--output",default="lib/flock-tiny-model.json")
     args=ap.parse_args()
-    rows=build_data()
-    counts=collections.Counter(t for s,_ in rows for t in tokens(s))
+    train_rows, valid_rows = build_data()
+    counts=collections.Counter(t for s,_ in train_rows for t in tokens(s))
     vocab={"<pad>":0,"<unk>":1}
     for word,count in counts.items():
         if count>=2: vocab[word]=len(vocab)
@@ -56,10 +64,10 @@ def main():
     def encode(s):
         ids=[vocab.get(t,1) for t in tokens(s)][:max_tokens]
         return ids+[0]*(max_tokens-len(ids))
-    x=torch.tensor([encode(s) for s,_ in rows],dtype=torch.long)
-    y=torch.tensor([labels.index(label) for _,label in rows],dtype=torch.long)
-    order=torch.randperm(len(rows)); split=int(.85*len(rows))
-    train,valid=order[:split],order[split:]
+    x_train=torch.tensor([encode(s) for s,_ in train_rows],dtype=torch.long)
+    y_train=torch.tensor([labels.index(label) for _,label in train_rows],dtype=torch.long)
+    x_valid=torch.tensor([encode(s) for s,_ in valid_rows],dtype=torch.long)
+    y_valid=torch.tensor([labels.index(label) for _,label in valid_rows],dtype=torch.long)
     class Tiny(nn.Module):
         def __init__(self):
             super().__init__()
@@ -74,13 +82,13 @@ def main():
     opt=torch.optim.AdamW(model.parameters(),lr=.003,weight_decay=.0003)
     for _ in range(45):
         model.train()
-        for batch in train[torch.randperm(len(train))].split(128):
+        for batch in torch.randperm(len(x_train)).split(128):
             opt.zero_grad()
-            loss=nn.functional.cross_entropy(model(x[batch]),y[batch])
+            loss=nn.functional.cross_entropy(model(x_train[batch]),y_train[batch])
             loss.backward(); opt.step()
     model.eval()
     with torch.no_grad():
-        accuracy=(model(x[valid]).argmax(1)==y[valid]).float().mean().item()
+        accuracy=(model(x_valid).argmax(1)==y_valid).float().mean().item()
     layers=[model.emb.weight.detach().numpy(),model.fc1.weight.detach().numpy(),model.fc1.bias.detach().numpy(),model.fc2.weight.detach().numpy(),model.fc2.bias.detach().numpy()]
     import numpy as np, base64
     blob=b""; scales=[]; shapes=[]
@@ -88,9 +96,9 @@ def main():
         scale=float(np.max(np.abs(layer)))/127 or 1.0
         q=np.clip(np.round(layer/scale),-127,127).astype(np.int8)
         blob+=q.tobytes(); scales.append(round(scale,8)); shapes.append(list(layer.shape))
-    artifact={"version":"flock-tiny-0.1","labels":labels,"vocab":vocab,"shapes":shapes,"scales":scales,"weights_b64":base64.b64encode(blob).decode(),"max_tokens":max_tokens,"confidence_threshold":0.85,"training_examples":len(rows),"synthetic_validation_accuracy":round(float(accuracy),4)}
+    artifact={"version":"flock-tiny-0.1","labels":labels,"vocab":vocab,"shapes":shapes,"scales":scales,"weights_b64":base64.b64encode(blob).decode(),"max_tokens":max_tokens,"confidence_threshold":0.85,"training_examples":len(train_rows),"validation_examples":len(valid_rows),"validation_split":"held_out_templates","synthetic_validation_accuracy":round(float(accuracy),4)}
     out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(artifact,separators=(",",":")))
-    print(json.dumps({"output":str(out),"parameters":sum(p.numel() for p in model.parameters()),"examples":len(rows),"synthetic_validation_accuracy":round(float(accuracy),4),"artifact_bytes":out.stat().st_size}))
+    print(json.dumps({"output":str(out),"parameters":sum(p.numel() for p in model.parameters()),"training_examples":len(train_rows),"validation_examples":len(valid_rows),"synthetic_validation_accuracy":round(float(accuracy),4),"artifact_bytes":out.stat().st_size}))
 
 if __name__=="__main__": main()
