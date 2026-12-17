@@ -120,7 +120,7 @@ const schema = {
   }
 };
 
-export async function interpretFlockEntry(input: string) {
+export async function interpretFlockEntry(input: string, context?: {batchName:string; birdsRemaining:number}) {
   const parsed = parseFlockEntry(input);
   const modelUrl = process.env.FLOCK_MODEL_URL || "";
   const legacyKey = process.env.QWEN_API_KEY || "";
@@ -132,7 +132,7 @@ export async function interpretFlockEntry(input: string) {
     const r = await fetch(endpoint.endsWith("/chat/completions")?endpoint:endpoint+"/chat/completions",{
       method:"POST",headers:{"Content-Type":"application/json",...(apiKey?{Authorization:"Bearer "+apiKey}:{})},
       body:JSON.stringify({model:process.env.FLOCK_MODEL_NAME||process.env.QWEN_MODEL||"local-flock-model",temperature:0,response_format:{type:"json_schema",json_schema:{name:"flock_entry",strict:true,schema}},messages:[
-        {role:"system",content:"You extract broiler-farm events for Uganda. Return only schema-valid JSON. Parse every activity, including several activities in one message. Never calculate accounting totals or infer missing facts. Use UGX integer amounts; k/thousand=1000, m/million=1000000. For sales, amount is total sale value and payment_received is only cash actually received. Feed purchase is an expense; feed usage is not a second expense. Personal consumption is not a sale. Use today's date "+today()+". If a fact is ambiguous, put a question in clarifications and leave the field null. Known event types: "+FLOCK_EVENT_TYPES.join(", ")+". Deterministic hints already extracted: "+JSON.stringify(parsed.events)},
+        {role:"system",content:"You extract broiler-farm events for Uganda. Return only schema-valid JSON. Parse every activity, including several activities in one message. Never calculate accounting totals or infer missing facts. Use UGX integer amounts; k/thousand=1000, m/million=1000000. For sales, amount is total sale value and payment_received is only cash actually received. Feed purchase is an expense; feed usage is not a second expense. Personal consumption is not a sale. Use today's date "+today()+". If a fact is ambiguous, put a question in clarifications and leave the field null. Known event types: "+FLOCK_EVENT_TYPES.join(", ")+". Active batch context: "+(context?JSON.stringify(context):"not supplied")+". Do not assume a proposed sale is valid merely because it was mentioned; if its quantity conflicts with remaining birds, ask for clarification. Deterministic hints already extracted: "+JSON.stringify(parsed.events)},
         {role:"user",content:input}
       ]})
     });
