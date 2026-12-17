@@ -23,7 +23,7 @@ The rules engine works without a model key. A model endpoint must be protected w
 - Feed purchases create stock; feed usage reduces stock and is valued at weighted-average purchase cost per unit.
 - Chick, feed and operating costs are allocated across sold, lost and retained birds for production-cost valuation.
 - Cash received/paid is separate from sale value and incurred cost; unknown payment status is not silently treated as cash.
-- Batch profit remains unavailable when opening birds, transfers, feed valuation, or stock balances are incomplete.
+- Opening flock value and the cost of each addition/transfer are captured where known; batch profit remains unavailable when any required cost basis, feed valuation, or stock balance is incomplete.
 - Batch event submission validates bird/feed balances and writes a multi-event entry atomically.
 
 ## Access mode
