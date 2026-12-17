@@ -18,5 +18,16 @@ A broiler-first flock and farm ledger. Natural-language entries are interpreted 
 
 The rules engine works without a model key. A model endpoint must be protected with `LLAMA_API_KEY` and connected through `FLOCK_MODEL_URL` plus `FLOCK_MODEL_API_KEY`. See [inference/README.md](inference/README.md) before provisioning the optional inference service.
 
+## Accounting model
+- Bird balance includes chick purchases, additions and transfers in, less mortality, sales, personal consumption and transfers out.
+- Feed purchases create stock; feed usage reduces stock and is valued at weighted-average purchase cost per unit.
+- Chick, feed and operating costs are allocated across sold, lost and retained birds for production-cost valuation.
+- Cash received/paid is separate from sale value and incurred cost; unknown payment status is not silently treated as cash.
+- Batch profit remains unavailable when opening birds, transfers, feed valuation, or stock balances are incomplete.
+- Batch event submission validates bird/feed balances and writes a multi-event entry atomically.
+
+## Access mode
+PIN activation is disabled temporarily at the owner's request. The dashboard and API are currently open to anyone with the URL; restore authentication before using this with private or financially sensitive records.
+
 ## Checks
 Run `npm run typecheck`, `npm run test:intelligence`, and `npm run build`.
