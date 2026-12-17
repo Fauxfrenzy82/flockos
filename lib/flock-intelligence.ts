@@ -1,4 +1,4 @@
-import { classifyFlockClause } from "./flock-tiny";
+import { classifyFlockClause } from "./flock-tiny.ts";
 
 export const FLOCK_EVENT_TYPES = [
   "chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale",
