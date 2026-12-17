@@ -67,8 +67,8 @@ test("values feed usage at the weighted-average cost on each issue date",()=>{
   {type:"feed_purchase",quantity:10,unit:"bags",amount:200000,occurred_at:"2026-01-03"},
   {type:"feed_used",quantity:5,unit:"bags",amount:null,occurred_at:"2026-01-04"}
  ]);
- assert.equal(s.feed_consumed_value,100000);
- assert.equal(s.feed_closing_value,150000);
+ assert.equal(s.feed_consumed_value,133333.33);
+ assert.equal(s.feed_closing_value,166666.67);
  assert.equal(s.feed_inventory[0].onHand,10);
 });
 
@@ -79,6 +79,6 @@ test("feed issue costing is chronological even when dashboard events arrive newe
   {type:"feed_used",quantity:5,unit:"bags",amount:null,occurred_at:"2026-01-02"},
   {type:"feed_purchase",quantity:10,unit:"bags",amount:100000,occurred_at:"2026-01-01"}
  ]);
- assert.equal(s.feed_consumed_value,100000);
- assert.equal(s.feed_closing_value,150000);
+ assert.equal(s.feed_consumed_value,133333.33);
+ assert.equal(s.feed_closing_value,166666.67);
 });
