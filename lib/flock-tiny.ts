@@ -1,4 +1,4 @@
-import model from "./flock-tiny-model.json";
+import model from "./flock-tiny-model.json" with { type: "json" };
 
 type Artifact = typeof model;
 const artifact = model as Artifact;
