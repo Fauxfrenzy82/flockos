@@ -53,3 +53,30 @@ test("records explicit non-payment as zero rather than unknown",()=>{
   assert.equal(result.events[0].amount,75000);
   assert.equal(result.events[0].payment_received,0);
 });
+
+test("FlockTiny classifies an unfamiliar mortality phrase and extracts count",()=>{
+  const result=parseFlockEntry("we lost six young birds overnight");
+  assert.equal(result.source,"flock-tiny");
+  assert.equal(result.events[0].type,"mortality");
+  assert.equal(result.events[0].quantity,6);
+});
+
+test("FlockTiny classifies informal labour wording and captures UGX amount",()=>{
+  const result=parseFlockEntry("paid the person helping at the farm 30k");
+  assert.equal(result.events[0].type,"labour");
+  assert.equal(result.events[0].amount,30000);
+});
+
+test("FlockTiny recognises informal feed purchase wording",()=>{
+  const result=parseFlockEntry("brought home four sacks of growers feed for 180k");
+  assert.equal(result.events[0].type,"feed_purchase");
+  assert.equal(result.events[0].quantity,4);
+  assert.equal(result.events[0].amount,180000);
+});
+
+test("FlockTiny distinguishes manure income from bird sales",()=>{
+  const result=parseFlockEntry("we received 40k from manure sales");
+  assert.equal(result.events[0].type,"other_income");
+  assert.equal(result.events[0].amount,40000);
+  assert.equal(result.events[0].payment_received,40000);
+});
