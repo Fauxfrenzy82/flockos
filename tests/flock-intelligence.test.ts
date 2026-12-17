@@ -46,3 +46,9 @@ test("returns unmatched language instead of inventing a record",()=>{
   assert.equal(result.events.length,0);
   assert.equal(result.unmatched.length,1);
 });
+
+test("records explicit non-payment as zero rather than unknown",()=>{
+  const result=parseFlockEntry("Sold 3 chickens for 75k, no payment yet");
+  assert.equal(result.events[0].amount,75000);
+  assert.equal(result.events[0].payment_received,0);
+});
