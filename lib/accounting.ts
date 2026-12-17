@@ -12,7 +12,7 @@ const directExpenses=new Set(["vaccination","medicine","labour","transport","uti
 const incomeTypes=new Set(["bird_sale","other_income"]);
 const round=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 
-export function summarizeBatch(initialBirds:number,events:LedgerEvent[]) {
+export function summarizeBatch(initialBirds:number,events:LedgerEvent[],openingBirdValue:number|null=null) {
   const sum=(fn:(e:LedgerEvent)=>number)=>events.reduce((total,event)=>total+fn(event),0);
   const qty=(e:LedgerEvent)=>Number(e.quantity||0);
   const amount=(e:LedgerEvent)=>Number(e.amount||0);
@@ -26,8 +26,13 @@ export function summarizeBatch(initialBirds:number,events:LedgerEvent[]) {
   const totalAcquiredBirds=initialBirds+purchasedBirds+addedBirds;
   const birdsRemaining=totalAcquiredBirds-deaths-soldBirds-consumedBirds-transferredBirds;
 
-  const chickCost=sum(e=>e.type==="chick_purchase"?amount(e):0);
-  const pricedBirdQty=sum(e=>e.type==="chick_purchase"&&e.amount!=null?qty(e):0);
+  const addedBirdCost=sum(e=>(e.type==="birds_added"||e.type==="transfer_in")?amount(e):0);
+  const pricedAddedQty=sum(e=>(e.type==="birds_added"||e.type==="transfer_in")&&e.amount!=null?qty(e):0);
+  const purchasedBirdCost=sum(e=>e.type==="chick_purchase"?amount(e):0);
+  const pricedPurchasedQty=sum(e=>e.type==="chick_purchase"&&e.amount!=null?qty(e):0);
+  const pricedOpeningQty=openingBirdValue!==null?initialBirds:0;
+  const chickCost=round(Number(openingBirdValue||0)+purchasedBirdCost+addedBirdCost);
+  const pricedBirdQty=pricedOpeningQty+pricedPurchasedQty+pricedAddedQty;
 
   const feedPurchases=events.filter(e=>e.type==="feed_purchase"&&e.quantity!=null);
   const feedUses=events.filter(e=>e.type==="feed_used"&&e.quantity!=null);
@@ -60,7 +65,7 @@ export function summarizeBatch(initialBirds:number,events:LedgerEvent[]) {
   const operatingExpenses=sum(e=>directExpenses.has(e.type)?amount(e):0);
 
   const productionCostPool=feedConsumedValue===null?null:round(chickCost+feedConsumedValue+operatingExpenses);
-  const birdUnitCost=productionCostPool!==null&&totalAcquiredBirds>0&&initialBirds===0&&addedBirds===0&&pricedBirdQty===purchasedBirds
+  const birdUnitCost=productionCostPool!==null&&totalAcquiredBirds>0&&pricedBirdQty===totalAcquiredBirds
     ?productionCostPool/totalAcquiredBirds:null;
   const soldBirdCost=birdUnitCost===null?null:round(soldBirds*birdUnitCost);
   const mortalityLoss=birdUnitCost===null?null:round(deaths*birdUnitCost);
@@ -85,10 +90,8 @@ export function summarizeBatch(initialBirds:number,events:LedgerEvent[]) {
     ?round(operatingExpenses+(feedConsumedValue??0)):round(soldBirdCost+mortalityLoss);
 
   const profitBlockers=[
-    ...(purchasedBirds===0?["Record a priced chick purchase to establish the flock's bird cost."]:[]),
-    ...(pricedBirdQty!==purchasedBirds?["Every chick purchase needs a quantity and purchase amount."]:[]),
-    ...(initialBirds>0?["Opening birds need an opening cost valuation; start with 0 opening birds and record purchases if you want automatic valuation."]:[]),
-    ...(addedBirds>0?["Added or transferred-in birds need a cost basis before batch profit can be final."]:[]),
+    ...(totalAcquiredBirds===0?["Record opening birds or chick purchases before valuing the batch."]:[]),
+    ...(pricedBirdQty!==totalAcquiredBirds?["Opening birds and every purchase/addition need a recorded cost basis."]:[]),
     ...(!hasFeedRecords?["Record feed purchases and feed usage to value feed consumption and closing stock."]:[]),
     ...(feedConsumedValue===null&&hasFeedRecords?["Feed usage cannot be valued until purchases exist in matching units."]:[]),
     ...(birdsRemaining<0?["Bird movements exceed available birds."]:[]),
