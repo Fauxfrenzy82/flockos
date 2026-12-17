@@ -127,6 +127,7 @@ export async function interpretFlockEntry(input: string, context?: {batchName:st
   const legacyBase = process.env.QWEN_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
   const endpoint = modelUrl ? modelUrl.replace(/\\/$/,"") : legacyKey ? legacyBase.replace(/\\/$/,"") : "";
   const apiKey = process.env.FLOCK_MODEL_API_KEY || legacyKey;
+  if (modelUrl && !apiKey) return {...parsed,source:"rules" as const,clarifications:["The model endpoint is configured without an API key. Connect it securely before enabling model calls."],notice:"Secure model connection required · deterministic parser remains active."};
   if (!endpoint) return {...parsed,source:"rules" as const,clarifications:parsed.unmatched.length?["I could not confidently interpret: "+parsed.unmatched.join("; ")+". Please rephrase or enter the activity manually."]:[],notice:"Flock rules engine · review every draft before saving."};
   try {
     const r = await fetch(endpoint.endsWith("/chat/completions")?endpoint:endpoint+"/chat/completions",{
