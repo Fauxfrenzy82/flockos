@@ -1,0 +1,48 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {parseFlockEntry} from "../lib/flock-intelligence";
+
+test("splits a multi-event farm update",()=>{
+  const result=parseFlockEntry("Bought 4 bags of feed for 320k and 2 birds died");
+  assert.equal(result.events.length,2);
+  assert.equal(result.events[0].type,"feed_purchase");
+  assert.equal(result.events[0].amount,320000);
+  assert.equal(result.events[1].type,"mortality");
+  assert.equal(result.events[1].quantity,2);
+});
+
+test("does not assume sale cash was received",()=>{
+  const result=parseFlockEntry("Sold three chickens for 75k");
+  assert.equal(result.events.length,1);
+  assert.equal(result.events[0].type,"bird_sale");
+  assert.equal(result.events[0].quantity,3);
+  assert.equal(result.events[0].amount,75000);
+  assert.equal(result.events[0].payment_received,null);
+});
+
+test("extracts partial sale payment separately",()=>{
+  const result=parseFlockEntry("Sold 3 chickens for 75k received 50k");
+  assert.equal(result.events[0].amount,75000);
+  assert.equal(result.events[0].payment_received,50000);
+});
+
+test("recognises local shorthand and vaccination spend",()=>{
+  const result=parseFlockEntry("vaccination paid 5k");
+  assert.equal(result.events[0].type,"vaccination");
+  assert.equal(result.events[0].amount,5000);
+});
+
+test("separates feed purchase from feed usage",()=>{
+  const result=parseFlockEntry("Bought 200 chicks for 1.2m. Used 2 bags of feed");
+  assert.equal(result.events.length,2);
+  assert.equal(result.events[0].type,"chick_purchase");
+  assert.equal(result.events[0].amount,1200000);
+  assert.equal(result.events[1].type,"feed_used");
+  assert.equal(result.events[1].amount,null);
+});
+
+test("returns unmatched language instead of inventing a record",()=>{
+  const result=parseFlockEntry("The birds look weak and are not eating well");
+  assert.equal(result.events.length,0);
+  assert.equal(result.unmatched.length,1);
+});
