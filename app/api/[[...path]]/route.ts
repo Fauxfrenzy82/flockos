@@ -8,7 +8,7 @@ async function route(req:Request,method:string){const path=new URL(req.url).path
 if(path==="interpret"&&method==="POST"){const b=await req.json();if(typeof b.text!=="string"||b.text.trim().length<2||b.text.length>2000)return NextResponse.json({error:"Write an entry up to 2,000 characters."},{status:400});let context:{batchName:string;birdsRemaining:number}|undefined;
 if(b.batch_id){
  await schema();
- const rows=await db.query("SELECT b.name,(b.initial_birds+COALESCE(SUM(CASE WHEN e.type IN ('birds_added','transfer_in') THEN e.quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN e.type IN ('mortality','bird_sale','personal_consumption','transfer_out') THEN e.quantity ELSE 0 END),0))::int AS birds_remaining FROM batches b LEFT JOIN events e ON e.batch_id=b.id WHERE b.id=$1 AND b.status='active' GROUP BY b.id",[b.batch_id]);
+ const rows=await db.query("SELECT b.name,(b.initial_birds+COALESCE(SUM(CASE WHEN e.type IN ('chick_purchase','birds_added','transfer_in') THEN e.quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN e.type IN ('mortality','bird_sale','personal_consumption','transfer_out') THEN e.quantity ELSE 0 END),0))::int AS birds_remaining FROM batches b LEFT JOIN events e ON e.batch_id=b.id WHERE b.id=$1 AND b.status='active' GROUP BY b.id",[b.batch_id]);
  if(rows.length)context={batchName:String(rows[0].name),birdsRemaining:Number(rows[0].birds_remaining)};
 }
 return NextResponse.json(await interpretFlockEntry(b.text.trim(),context));}
