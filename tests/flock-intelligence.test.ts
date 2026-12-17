@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseFlockEntry} from "../lib/flock-intelligence";
+import {parseFlockEntry} from "../lib/flock-intelligence.ts";
 
 test("splits a multi-event farm update",()=>{
   const result=parseFlockEntry("Bought 4 bags of feed for 320k and 2 birds died");
