@@ -7,16 +7,18 @@ A broiler-first flock and farm ledger. Natural-language entries are interpreted 
 - Neon PostgreSQL
 - Vercel deployment
 - Flock-specific deterministic parser with multi-event splitting, UGX shorthand, number words, date hints, and explicit unmatched-language prompts
-- Optional CPU-hosted model via llama.cpp using schema-constrained JSON and the OpenAI-compatible chat endpoint
+- FlockTiny: a 4,307-parameter, int8-quantized phrase classifier trained from scratch and executed locally inside the Next.js server
 
 ## Intelligence architecture
 1. Farmer submits a journal entry with the selected active batch.
-2. The deterministic parser extracts known poultry activities and provides unmatched phrases for clarification.
-3. If configured, the model receives the entry, deterministic hints, and active batch bird count. It may interpret flexible phrasing but cannot calculate accounts.
-4. Model output is checked against event types and numeric constraints. Invalid suggestions are excluded; sale cash is never inferred from sale value.
-5. The farmer edits and explicitly confirms each event before it is written to Neon.
+2. Deterministic rules parse known events, quantities, UGX values, dates and units.
+3. FlockTiny classifies unfamiliar phrasing into one of 18 farm event types or unknown. It runs in-process; no separate inference service, model API, paid token usage or keep-alive ping is required.
+4. Deterministic extraction and validation handle all numeric fields. Low-confidence language remains unmatched; the model never calculates accounts or invents payment values.
+5. The farmer edits and explicitly confirms every draft before it is written to Neon.
 
-The rules engine works without a model key. A model endpoint must be protected with `LLAMA_API_KEY` and connected through `FLOCK_MODEL_URL` plus `FLOCK_MODEL_API_KEY`. See [inference/README.md](inference/README.md) before provisioning the optional inference service.
+FlockTiny is a narrow phrase classifier, not a generative LLM. It currently trains on synthetic examples. Its synthetic validation score is not a real-farm accuracy claim. Real-world evaluation and farmer-correction data are required before treating it as dependable.
+
+Train with `python model/train.py --output lib/flock-tiny-model.json`. See [model/README.md](model/README.md).
 
 ## Accounting model
 - Bird balance includes chick purchases, additions and transfers in, less mortality, sales, personal consumption and transfers out.
