@@ -18,16 +18,16 @@ if(path==="dashboard"&&method==="GET"){
  const events=await db.query("SELECT e.*,b.name AS batch_name FROM events e JOIN batches b ON b.id=e.batch_id ORDER BY e.occurred_at DESC,e.created_at DESC");
  const enriched=batches.map((b:any)=>{
   const own=events.filter((e:any)=>e.batch_id===b.id);
-  return {...b,...summarizeBatch(Number(b.initial_birds),own as any)};
+  return {...b,...summarizeBatch(Number(b.initial_birds),own as any,b.opening_bird_value==null?null:Number(b.opening_bird_value))};
  });
  return NextResponse.json({batches:enriched,events:events.slice(0,200),aiEnabled:!!process.env.FLOCK_MODEL_URL,intelligenceMode:process.env.FLOCK_MODEL_URL?"model":"rules"});
 }
-if(path==="batches"&&method==="POST"){const b=await req.json(),name=String(b.name||"").trim(),n=Number(b.initial_birds);if(!name||!Number.isInteger(n)||n<0)return NextResponse.json({error:"Enter a batch name and valid starting bird count."},{status:400});const rows=await db.query("INSERT INTO batches(name,start_date,initial_birds) VALUES($1,COALESCE($2::date,CURRENT_DATE),$3) RETURNING *",[name,b.start_date||null,n]);return NextResponse.json({batch:rows[0]},{status:201});}
+if(path==="batches"&&method==="POST"){const b=await req.json(),name=String(b.name||"").trim(),n=Number(b.initial_birds),opening=b.opening_bird_value==null||b.opening_bird_value===""?null:Number(b.opening_bird_value);if(!name||!Number.isInteger(n)||n<0||(opening!==null&&(!Number.isFinite(opening)||opening<0)))return NextResponse.json({error:"Enter a batch name and valid opening bird values."},{status:400});const rows=await db.query("INSERT INTO batches(name,start_date,initial_birds,opening_bird_value) VALUES($1,COALESCE($2::date,CURRENT_DATE),$3,$4) RETURNING *",[name,b.start_date||null,n,opening]);return NextResponse.json({batch:rows[0]},{status:201});}
 if(path==="batches"&&method==="PATCH"){
  const b=await req.json();
  if(!b.id||!["active","closed"].includes(b.status))return NextResponse.json({error:"Invalid batch update"},{status:400});
  if(b.status==="closed"){
-  const check=await db.query("SELECT (b.initial_birds+COALESCE(SUM(CASE WHEN e.type IN ('birds_added','transfer_in') THEN e.quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN e.type IN ('mortality','bird_sale','personal_consumption','transfer_out') THEN e.quantity ELSE 0 END),0))::int AS remaining FROM batches b LEFT JOIN events e ON e.batch_id=b.id WHERE b.id=$1 GROUP BY b.id",[b.id]);
+  const check=await db.query("SELECT (b.initial_birds+COALESCE(SUM(CASE WHEN e.type IN ('chick_purchase','birds_added','transfer_in') THEN e.quantity ELSE 0 END),0)-COALESCE(SUM(CASE WHEN e.type IN ('mortality','bird_sale','personal_consumption','transfer_out') THEN e.quantity ELSE 0 END),0))::int AS remaining FROM batches b LEFT JOIN events e ON e.batch_id=b.id WHERE b.id=$1 GROUP BY b.id",[b.id]);
   if(!check.length||Number(check[0].remaining)!==0)return NextResponse.json({error:"Account for every remaining bird before closing this batch. Record sales, mortality, consumption or transfers first."},{status:409});
  }
  const rows=await db.query("UPDATE batches SET status=$1 WHERE id=$2 RETURNING *",[b.status,b.id]);
