@@ -38,18 +38,53 @@ export function summarizeBatch(initialBirds:number,events:LedgerEvent[],openingB
   const feedUses=events.filter(e=>e.type==="feed_used"&&e.quantity!=null);
   const hasFeedRecords=feedPurchases.length+feedUses.length>0;
   const feedUnits=[...new Set([...feedPurchases,...feedUses].map(e=>e.unit||"unspecified"))];
+  const chronological=[...events].sort((a,b)=>{
+    const dateA=String(a.occurred_at||"");
+    const dateB=String(b.occurred_at||"");
+    if(dateA!==dateB)return dateA.localeCompare(dateB);
+    return String((a as any).created_at||"").localeCompare(String((b as any).created_at||""));
+  });
   const feedInventory=feedUnits.map(unit=>{
-    const bought=feedPurchases.filter(e=>(e.unit||"unspecified")===unit);
-    const used=feedUses.filter(e=>(e.unit||"unspecified")===unit);
-    const boughtQty=bought.reduce((n,e)=>n+qty(e),0);
-    const usedQty=used.reduce((n,e)=>n+qty(e),0);
-    const boughtValue=bought.reduce((n,e)=>n+amount(e),0);
-    const unitCost=boughtQty?boughtValue/boughtQty:null;
+    let onHand=0,boughtQty=0,usedQty=0,averageCost:number|null=null;
+    let valueKnown=true,consumedValue=0,consumptionKnown=true;
+    for(const event of chronological){
+      if((event.unit||"unspecified")!==unit||event.quantity==null)continue;
+      const n=qty(event);
+      if(event.type==="feed_purchase"){
+        boughtQty+=n;
+        if(event.amount==null){
+          valueKnown=false;
+          averageCost=null;
+        }else if(onHand<=0){
+          averageCost=amount(event)/n;
+          valueKnown=true;
+        }else if(valueKnown&&averageCost!==null){
+          averageCost=(onHand*averageCost+amount(event))/(onHand+n);
+        }else{
+          valueKnown=false;
+          averageCost=null;
+        }
+        onHand+=n;
+      }else if(event.type==="feed_used"){
+        usedQty+=n;
+        if(onHand<n||!valueKnown||averageCost===null){
+          consumptionKnown=false;
+        }else if(consumptionKnown){
+          consumedValue+=n*averageCost;
+        }
+        onHand-=n;
+        if(onHand===0&&consumptionKnown){
+          averageCost=null;
+          valueKnown=true;
+        }
+      }
+    }
+    const closingValue=onHand===0?0:(valueKnown&&averageCost!==null?onHand*averageCost:null);
     return {
-      unit,bought:boughtQty,used:usedQty,onHand:round(boughtQty-usedQty),
-      unitCost:unitCost===null?null:round(unitCost),
-      closingValue:unitCost===null?null:round(Math.max(0,boughtQty-usedQty)*unitCost),
-      consumedValue:unitCost===null?null:round(usedQty*unitCost)
+      unit,bought:boughtQty,used:usedQty,onHand:round(onHand),
+      unitCost:averageCost===null?null:round(averageCost),
+      closingValue:closingValue===null?null:round(closingValue),
+      consumedValue:consumptionKnown?round(consumedValue):null
     };
   });
   const feedConsumedValue=hasFeedRecords&&feedInventory.every(x=>x.consumedValue!==null)
