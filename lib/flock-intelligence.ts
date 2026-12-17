@@ -105,21 +105,21 @@ function modelDraft(part:string):FlockDraft|null {
   if(!prediction||prediction.type==="unknown") return null;
   const type=prediction.type as FlockEventType;
   const quantityTypes:FlockEventType[]=["chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale","personal_consumption","transfer_in","transfer_out"];
-  const qtyMatch=part.toLowerCase().match(/\\b(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\\b/);
+  const qtyMatch=part.toLowerCase().match(/\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\b/);
   const quantity=quantityTypes.includes(type)&&qtyMatch?numberOf(qtyMatch[1]):null;
-  const moneyPatternLocal="((?:UGX\\\\s*)?\\\\d[\\\\d,]*(?:\\\\.\\\\d+)?\\\\s*(?:k|thousand|m|million)?)";
+  const moneyPatternLocal="((?:UGX\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)?)";
   const amountContext=type==="bird_sale"||type==="chick_purchase"||type==="feed_purchase"||type==="birds_added"||type==="transfer_in"||type==="other_income"
-    ?part.match(new RegExp("(?:for|at|costing|worth|cost|of)\\\\s+"+moneyPatternLocal,"i"))
-    :part.match(new RegExp("(?:paid|spent|cost|costing|expense(?:\\\\s+was)?)\\\\s+"+moneyPatternLocal,"i"))||part.match(new RegExp("(?:for|at)\\\\s+"+moneyPatternLocal,"i"));
+    ?part.match(new RegExp("(?:for|at|costing|worth|cost|of)\\s+"+moneyPatternLocal,"i"))
+    :part.match(new RegExp("(?:paid|spent|cost|costing|expense(?:\\s+was)?)\\s+"+moneyPatternLocal,"i"))||part.match(new RegExp("(?:for|at)\\s+"+moneyPatternLocal,"i"));
   const amount=amountContext?moneyOf(amountContext[1]):null;
   let payment_received:number|null=null;
   if(type==="bird_sale") {
-    const paid=part.match(/(?:received|paid|cash(?: of)?|deposit(?: of)?)\\s+((?:ugx\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)?)/i);
+    const paid=part.match(/(?:received|paid|cash(?: of)?|deposit(?: of)?)\s+((?:ugx\s*)?\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|m|million)?)/i);
     payment_received=/no payment|not paid|unpaid|no cash|nothing received|not received/i.test(part)?0:paid?moneyOf(paid[1]):null;
   } else if(["chick_purchase","birds_added","transfer_in","feed_purchase","vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense"].includes(type)) {
-    payment_received=/\\bpaid\\b|\\bspent\\b/i.test(part)&&amount!==null?amount:null;
+    payment_received=/\bpaid\b|\bspent\b/i.test(part)&&amount!==null?amount:null;
   } else if(type==="other_income") {
-    payment_received=/\\breceived\\b|\\bpaid\\b/i.test(part)&&amount!==null?amount:null;
+    payment_received=/\breceived\b|\bpaid\b/i.test(part)&&amount!==null?amount:null;
   }
   const unit=type==="feed_purchase"||type==="feed_used"?(/bag|sack/i.test(part)?"bags":/kg|kilo/i.test(part)?"kg":null):quantityTypes.includes(type)?"birds":null;
   const missing:string[]=[];
