@@ -49,7 +49,7 @@ function clauses(input: string): string[] {
   return normalized
     .replace(/[;\n]+/g,"|")
     .replace(/\.\s+/g,"|")
-    .replace(/\s+and\s+(?=(?:\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:birds?|chicks?|chickens?|bags?|kgs?|kg|litres?|crates?)\b)/g,"|")
+    .replace(/\s+and\s+(?=(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:birds?|chicks?|chickens?|bags?|kgs?|kg|litres?|crates?)\b)/g,"|")
     .split("|").map(x=>x.trim()).filter(Boolean);
 }
 
