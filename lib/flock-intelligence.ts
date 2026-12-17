@@ -123,10 +123,8 @@ const schema = {
 export async function interpretFlockEntry(input: string, context?: {batchName:string; birdsRemaining:number}) {
   const parsed = parseFlockEntry(input);
   const modelUrl = process.env.FLOCK_MODEL_URL || "";
-  const legacyKey = process.env.QWEN_API_KEY || "";
-  const legacyBase = process.env.QWEN_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
-  const endpoint = modelUrl ? modelUrl.replace(/\/+$/,"") : legacyKey ? legacyBase.replace(/\/+$/,"") : "";
-  const apiKey = process.env.FLOCK_MODEL_API_KEY || legacyKey;
+  const endpoint = modelUrl.replace(/\/+$/,"");
+  const apiKey = process.env.FLOCK_MODEL_API_KEY || "";
   if (modelUrl && !apiKey) return {...parsed,source:"rules" as const,clarifications:["The model endpoint is configured without an API key. Connect it securely before enabling model calls."],notice:"Secure model connection required · deterministic parser remains active."};
   if (!endpoint) return {...parsed,source:"rules" as const,clarifications:parsed.unmatched.length?["I could not confidently interpret: "+parsed.unmatched.join("; ")+". Please rephrase or enter the activity manually."]:[],notice:"Flock rules engine · review every draft before saving."};
   try {
