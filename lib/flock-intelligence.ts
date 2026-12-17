@@ -108,9 +108,11 @@ function modelDraft(part:string):FlockDraft|null {
   const qtyMatch=part.toLowerCase().match(/\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\b/);
   const quantity=quantityTypes.includes(type)&&qtyMatch?numberOf(qtyMatch[1]):null;
   const moneyPatternLocal="((?:UGX\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)?)";
-  const amountContext=type==="bird_sale"||type==="chick_purchase"||type==="feed_purchase"||type==="birds_added"||type==="transfer_in"||type==="other_income"
+  const amountContext=type==="bird_sale"
     ?part.match(new RegExp("(?:for|at|costing|worth|cost|of)\\s+"+moneyPatternLocal,"i"))
-    :part.match(new RegExp("(?:paid|spent|cost|costing|expense(?:\\s+was)?)\\s+"+moneyPatternLocal,"i"))||part.match(new RegExp("(?:for|at)\\s+"+moneyPatternLocal,"i"));
+    :type==="other_income"
+      ?part.match(new RegExp("(?:received|earned|of|for)\\s+"+moneyPatternLocal,"i"))
+      :part.match(new RegExp("(?:for|at|costing|worth|cost|paid|spent|expense(?:\\s+was)?)\\s+"+moneyPatternLocal,"i"))||part.match(/(?:UGX\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)\\b/i);
   const amount=amountContext?moneyOf(amountContext[1]):null;
   let payment_received:number|null=null;
   if(type==="bird_sale") {
