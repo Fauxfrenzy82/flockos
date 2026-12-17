@@ -141,13 +141,28 @@ export async function interpretFlockEntry(input: string) {
     const raw=body.choices?.[0]?.message?.content;
     const result=typeof raw==="string"?JSON.parse(raw):raw;
     if(!result||!Array.isArray(result.events)||!Array.isArray(result.clarifications)) throw new Error("invalid model response");
-    const valid=result.events.filter((e:any)=>FLOCK_EVENT_TYPES.includes(e.type)&&typeof e.description==="string").map((e:any)=>({
-      ...e,quantity:e.quantity==null?null:Number(e.quantity),amount:e.amount==null?null:Number(e.amount),
-      payment_received:e.payment_received==null?null:Number(e.payment_received),
-      occurred_at:/^\d{4}-\d{2}-\d{2}$/.test(e.occurred_at)?e.occurred_at:today(),
-      missing:Array.isArray(e.missing)?e.missing:[]
-    }));
-    return {events:valid,unmatched:parsed.unmatched,clarifications:result.clarifications,source:"model" as const,notice:"Flock intelligence model · validate the editable draft before saving."};
+    const clarifications:string[]=[...result.clarifications];
+    const birdTypes=["chick_purchase","birds_added","mortality","bird_sale","personal_consumption","transfer_out","transfer_in"];
+    const valid=result.events.filter((e:any)=>{
+      if(!FLOCK_EVENT_TYPES.includes(e.type)||typeof e.description!=="string"||!e.description.trim()) return false;
+      for(const v of [e.quantity,e.amount,e.payment_received]) if(v!==null&&v!==undefined&&(typeof v!=="number"||!Number.isFinite(v)||v<0)) return false;
+      if(e.quantity!==null&&e.quantity!==undefined&&e.quantity===0) return false;
+      if(birdTypes.includes(e.type)&&e.quantity!==null&&e.quantity!==undefined&&!Number.isInteger(e.quantity)) return false;
+      return true;
+    }).map((e:any)=>{
+      const amount=e.amount==null?null:Number(e.amount);
+      let received=e.payment_received==null?null:Number(e.payment_received);
+      if(e.type==="bird_sale"&&received!==null&&amount!==null&&received>amount){
+        clarifications.push("Cash received was greater than the sale value; payment received was left blank for correction.");
+        received=null;
+      }
+      const missing=Array.isArray(e.missing)?[...e.missing]:[];
+      if(["bird_sale","chick_purchase","feed_purchase"].includes(e.type)&&amount===null&&!missing.includes("amount")) missing.push("amount");
+      const date=typeof e.occurred_at==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.occurred_at)&&!Number.isNaN(Date.parse(e.occurred_at+"T00:00:00Z"))?e.occurred_at:today();
+      return {...e,quantity:e.quantity==null?null:Number(e.quantity),amount,payment_received:received,occurred_at:date,missing};
+    });
+    if(valid.length!==result.events.length) clarifications.push("One or more model suggestions failed Flock's value checks and were excluded. Please re-enter those details.");
+    return {events:valid,unmatched:parsed.unmatched,clarifications,source:"model" as const,notice:"Flock intelligence model · validate the editable draft before saving."};
   } catch {
     return {...parsed,source:"rules" as const,clarifications:["The language model was unavailable or returned invalid data. Showing deterministic matches only.",...parsed.unmatched.map(x=>"Please clarify: "+x)],notice:"Rules engine fallback · no model result was trusted."};
   }
