@@ -10,3 +10,5 @@ ENV LLAMA_ARG_N_PARALLEL=2
 ENV LLAMA_ARG_NO_MMAP=0
 
 EXPOSE 10000
+
+# Configure LLAMA_API_KEY as a secret in the Render service settings.
