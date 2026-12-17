@@ -7,7 +7,7 @@ A broiler-first flock and farm ledger. Natural-language entries are interpreted 
 - Neon PostgreSQL
 - Vercel deployment
 - Flock-specific deterministic parser with multi-event splitting, UGX shorthand, number words, date hints, and explicit unmatched-language prompts
-- FlockTiny: a 4,307-parameter, int8-quantized phrase classifier trained from scratch and executed locally inside the Next.js server
+- FlockTiny: a 4,019-parameter, int8-quantized phrase classifier trained from scratch and executed locally inside the Next.js server
 
 ## Intelligence architecture
 1. Farmer submits a journal entry with the selected active batch.
