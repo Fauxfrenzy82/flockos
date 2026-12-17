@@ -76,7 +76,7 @@ export function summarizeBatch(initialBirds:number,events:LedgerEvent[],openingB
   const economicProfit=economicProfitComplete
     ?round(saleValue+otherIncome-Number(soldBirdCost)-Number(mortalityLoss)):null;
 
-  const expenseCashEvents=events.filter(e=>directExpenses.has(e.type)||e.type==="feed_purchase"||e.type==="chick_purchase");
+  const expenseCashEvents=events.filter(e=>directExpenses.has(e.type)||e.type==="feed_purchase"||e.type==="chick_purchase"||e.type==="birds_added"||e.type==="transfer_in");
   const cashPaid=expenseCashEvents.reduce((n,e)=>n+(e.payment_received==null?0:Number(e.payment_received)),0);
   const unpaidExpenses=expenseCashEvents.reduce((n,e)=>n+(e.payment_received==null?amount(e):Math.max(0,amount(e)-Number(e.payment_received))),0);
   const averageSalePrice=soldBirds?round(saleValue/soldBirds):null;
