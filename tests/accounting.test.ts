@@ -47,3 +47,14 @@ test("detects negative bird and feed balances",()=>{
  assert.ok(s.profit_blockers.some(x=>x.includes("Bird movements")));
  assert.ok(s.profit_blockers.some(x=>x.includes("Feed usage")));
 });
+
+test("values an opening flock when its opening cost is entered",()=>{
+ const s=summarizeBatch(50,[
+  {type:"feed_purchase",quantity:1,unit:"bags",amount:80000},
+  {type:"feed_used",quantity:1,unit:"bags",amount:null}
+ ],250000);
+ assert.equal(s.birds_remaining,50);
+ assert.equal(s.bird_unit_cost,6600);
+ assert.equal(s.retained_bird_value,330000);
+ assert.equal(s.economic_profit_complete,true);
+});
