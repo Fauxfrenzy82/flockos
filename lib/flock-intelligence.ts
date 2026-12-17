@@ -158,7 +158,8 @@ export async function interpretFlockEntry(input: string, context?: {batchName:st
         received=null;
       }
       const missing=Array.isArray(e.missing)?[...e.missing]:[];
-      if(["bird_sale","chick_purchase","feed_purchase","vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense","other_income"].includes(e.type)&&amount===null&&!missing.includes("amount")) missing.push("amount");\n      if(["chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale","personal_consumption","transfer_out","transfer_in"].includes(e.type)&&e.quantity==null&&!missing.includes("quantity")) missing.push("quantity");
+      if(["bird_sale","chick_purchase","feed_purchase","vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense","other_income"].includes(e.type)&&amount===null&&!missing.includes("amount")) missing.push("amount");
+      if(["chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale","personal_consumption","transfer_out","transfer_in"].includes(e.type)&&e.quantity==null&&!missing.includes("quantity")) missing.push("quantity");
       const date=typeof e.occurred_at==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.occurred_at)&&!Number.isNaN(Date.parse(e.occurred_at+"T00:00:00Z"))?e.occurred_at:today();
       return {...e,quantity:e.quantity==null?null:Number(e.quantity),amount,payment_received:received,occurred_at:date,missing};
     });
