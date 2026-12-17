@@ -55,8 +55,8 @@ export function summarizeBatch(initialBirds:number,events:LedgerEvent[]) {
   const saleValue=sum(e=>e.type==="bird_sale"?amount(e):0);
   const otherIncome=sum(e=>e.type==="other_income"?amount(e):0);
   const cashReceived=sum(e=>incomeTypes.has(e.type)&&e.payment_received!=null?Number(e.payment_received):0);
-  const receivable=sum(e=>e.type==="bird_sale"&&e.payment_received!=null?Math.max(0,amount(e)-Number(e.payment_received)):0);
-  const paymentUnknown=sum(e=>e.type==="bird_sale"&&e.payment_received==null?amount(e):0);
+  const receivable=sum(e=>incomeTypes.has(e.type)&&e.payment_received!=null?Math.max(0,amount(e)-Number(e.payment_received)):0);
+  const paymentUnknown=sum(e=>incomeTypes.has(e.type)&&e.payment_received==null?amount(e):0);
   const operatingExpenses=sum(e=>directExpenses.has(e.type)?amount(e):0);
 
   const productionCostPool=feedConsumedValue===null?null:round(chickCost+feedConsumedValue+operatingExpenses);
