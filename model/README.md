@@ -1,25 +1,40 @@
-# FlockTiny — Flock OS's own micro-model
+# FlockTiny
 
-FlockTiny is a deliberately narrow, locally hosted phrase classifier for broiler-farm event language. It is trained from scratch (embedding-average neural classifier: 16-dimensional token embeddings, 24 hidden units, 19 event/unknown classes; approximately 4,323 parameters).
+FlockTiny is a small, Flock OS-specific text classifier trained from scratch. It is not a general-purpose language model and does not generate accounting values.
 
-It is **not** a general-purpose generative language model. It does not calculate accounting, invent quantities, decide cash receipt, or save records. The existing deterministic parser extracts quantities, UGX values, dates and units; FlockTiny only helps classify unfamiliar phrasing into a candidate event type. Low-confidence or unknown language remains unmatched for clarification.
+## Runtime
 
-## Why this design
-- No paid model API.
-- No separate inference server or always-on instance.
-- Tiny weights (int8 artifact, typically under 10 KB) can run inside the existing Next.js server process.
-- The accounting engine remains deterministic and authoritative.
-- No farmer record is saved without the existing explicit confirmation step.
+- Architecture: token embedding (16 dimensions), mean pooling, 24-unit ReLU hidden layer, 19-way classifier.
+- Parameters: 4,307.
+- Quantization: signed int8 weights with per-tensor scales.
+- Artifact: `lib/flock-tiny-model.json`.
+- Runtime: `lib/flock-tiny.ts`, loaded inside the Next.js server process.
+- External inference service, model API key, GPU, and keep-alive worker: not required.
+
+FlockTiny classifies unfamiliar farm phrases into an event category or `unknown`. The deterministic parser extracts quantities, units, dates, and money separately. Server-side validation checks the draft; the farmer reviews and confirms it. The model never calculates flock balances, feed costs, cash, or profit.
 
 ## Train
-Python 3.12, PyTorch CPU and NumPy are sufficient:
+
+Training requires Python 3, PyTorch, and NumPy:
 
 ```bash
-pip install torch numpy
+python -m pip install torch numpy
 python model/train.py --output lib/flock-tiny-model.json
 ```
 
-The training set is synthetic template data. A high synthetic validation score is not evidence of real-world accuracy. Before production reliance, evaluate against real farmer phrases and corrected interpretations, split by phrase pattern and farmer rather than random template rows.
+The training script now holds out entire phrase templates per class for validation, rather than randomly splitting near-duplicate sentences. This reduces template leakage but is still only a synthetic test: it does not measure accuracy on real Ugandan farm entries.
 
-## Improve it
-Add consented, de-identified farmer corrections to a reviewed training set, then retrain. Never train directly on unreviewed or financially sensitive records. Keep a held-out Ugandan broiler-farm test set that is not generated from the training templates.
+The checked-in artifact's old random-split score was removed because it was not a reliable metric. Retrain the artifact to produce the new held-out-template metric. Never advertise that synthetic metric as real-world accuracy.
+
+## Current limitations
+
+- No real farmer correction dataset has been collected yet.
+- Vocabulary and wording coverage are limited; unknown terms map to an unknown token.
+- Mean-pooled tokens do not model word order or negation robustly.
+- Confidence is a softmax score, not a calibrated probability.
+- A high-confidence class can still be wrong; every model-generated draft must remain editable and require explicit confirmation.
+- Numeric extraction remains deterministic and must be tested independently of classification.
+
+## Evaluation required before trusting it
+
+Build a manually labelled set of varied, real farm phrases, including local shorthand, mixed-language entries, negations, corrections, partial payments, multiple events, and ambiguous phrases. Keep a farmer-authored holdout set separate from all training templates. Report per-class precision/recall, confusion matrix, unknown rejection rate, and quantity/amount extraction accuracy. Add corrected examples only to the training set, never to the holdout set.
