@@ -1,3 +1,5 @@
+import { classifyFlockClause } from "./flock-tiny";
+
 export const FLOCK_EVENT_TYPES = [
   "chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale",
   "personal_consumption","transfer_out","transfer_in","vaccination","medicine",
@@ -18,7 +20,7 @@ export type FlockDraft = {
 
 const numberWords: Record<string, number> = {
   a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7,
-  eight:8, nine:9, ten:10, eleven:11, twelve:12, fifteen:15, twenty:20,
+  six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12, fifteen:15, twenty:20,
   thirty:30, forty:40, fifty:50, hundred:100
 };
 const numberPattern = "(?:\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)";
@@ -98,16 +100,46 @@ function parseClause(s: string): FlockDraft | null {
   return null;
 }
 
-export function parseFlockEntry(input: string): {events:FlockDraft[]; unmatched:string[]; source:"rules"} {
+function modelDraft(part:string):FlockDraft|null {
+  const prediction=classifyFlockClause(part);
+  if(!prediction||prediction.type==="unknown") return null;
+  const type=prediction.type as FlockEventType;
+  const quantityTypes:FlockEventType[]=["chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale","personal_consumption","transfer_in","transfer_out"];
+  const qtyMatch=part.toLowerCase().match(/\\b(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\\b/);
+  const quantity=quantityTypes.includes(type)&&qtyMatch?numberOf(qtyMatch[1]):null;
+  const moneyMatches=[...part.matchAll(/(?:ugx\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)?/gi)].map(m=>m[0]).filter(x=>/\\d/.test(x));
+  const amount=moneyMatches.length?moneyOf(moneyMatches[0]):null;
+  let payment_received:number|null=null;
+  if(type==="bird_sale") {
+    const paid=part.match(/(?:received|paid|cash(?: of)?|deposit(?: of)?)\\s+((?:ugx\\s*)?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|m|million)?)/i);
+    payment_received=/no payment|not paid|unpaid|no cash|nothing received|not received/i.test(part)?0:paid?moneyOf(paid[1]):null;
+  } else if(["chick_purchase","birds_added","transfer_in","feed_purchase","vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense"].includes(type)) {
+    payment_received=/\\bpaid\\b|\\bspent\\b/i.test(part)&&amount!==null?amount:null;
+  } else if(type==="other_income") {
+    payment_received=/\\breceived\\b|\\bpaid\\b/i.test(part)&&amount!==null?amount:null;
+  }
+  const unit=type==="feed_purchase"||type==="feed_used"?(/bag|sack/i.test(part)?"bags":/kg|kilo/i.test(part)?"kg":null):quantityTypes.includes(type)?"birds":null;
+  const missing:string[]=[];
+  if(quantityTypes.includes(type)&&quantity===null) missing.push("quantity");
+  if(["chick_purchase","feed_purchase","bird_sale","vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense","other_income"].includes(type)&&amount===null) missing.push("amount");
+  return {type,quantity,unit,amount,payment_received,occurred_at:eventDate(part),description:part.trim(),missing};
+}
+
+export function parseFlockEntry(input: string): {events:FlockDraft[]; unmatched:string[]; source:"rules"|"flock-tiny"} {
   const parts = clauses(input);
   const events:FlockDraft[] = [];
   const unmatched:string[] = [];
+  let usedModel=false;
   for (const part of parts) {
     const event = parseClause(part);
     if (event) events.push(event);
-    else unmatched.push(part);
+    else {
+      const predicted=modelDraft(part);
+      if(predicted) {events.push(predicted);usedModel=true;}
+      else unmatched.push(part);
+    }
   }
-  return {events,unmatched,source:"rules"};
+  return {events,unmatched,source:usedModel?"flock-tiny":"rules"};
 }
 
 const schema = {
