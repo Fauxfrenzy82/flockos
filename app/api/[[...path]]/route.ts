@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
-import {db,schema,isOwner,newSession,COOKIE} from "@/lib/server";\nimport {interpretFlockEntry} from "@/lib/flock-intelligence";
+import {db,schema,isOwner,newSession,COOKIE} from "@/lib/server";
+import {interpretFlockEntry} from "@/lib/flock-intelligence";
 const allowed=["chick_purchase","birds_added","feed_purchase","feed_used","mortality","bird_sale","personal_consumption","transfer_out","transfer_in","vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense","other_income"];
 const today=()=>new Date().toISOString().slice(0,10);
 async function route(req:Request,method:string){const path=new URL(req.url).pathname.split("/").filter(Boolean).slice(1).join("/");
