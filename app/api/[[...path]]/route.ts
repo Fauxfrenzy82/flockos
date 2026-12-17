@@ -51,17 +51,34 @@ if(path==="events"&&method==="POST"){
   if(p!==null&&a!==null&&p>a)return NextResponse.json({error:"Cash paid/received cannot exceed the recorded amount."},{status:422});
   if(e.type==="feed_used"&&(!e.unit||!["kg","kgs","bag","bags"].includes(String(e.unit).toLowerCase())))return NextResponse.json({error:"Feed usage needs a consistent unit (kg or bags)."} ,{status:422});
   let unit=e.unit||null;if(["feed_purchase","feed_used"].includes(e.type)){if(!unit)return NextResponse.json({error:"Feed records need a unit (kg or bags)."} ,{status:422});const u=String(unit).toLowerCase();if(!["kg","kgs","bag","bags"].includes(u))return NextResponse.json({error:"Feed unit must be kg or bags."},{status:422});unit=u.startsWith("bag")?"bags":"kg";}if(["chick_purchase","birds_added","mortality","bird_sale","personal_consumption","transfer_out","transfer_in"].includes(e.type))unit="birds";
-  prepared.push({type:e.type,quantity:q,unit,amount:a,payment_received:p,occurred_at:e.occurred_at||today(),description:String(e.description).slice(0,240),notes:e.notes||null});
+  const eventDate=String(e.occurred_at||today());
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(eventDate)||Number.isNaN(Date.parse(eventDate))||new Date(eventDate+"T00:00:00Z").toISOString().slice(0,10)!==eventDate)return NextResponse.json({error:"Enter a valid event date."},{status:400});
+  prepared.push({type:e.type,quantity:q,unit,amount:a,payment_received:p,occurred_at:eventDate,description:String(e.description).slice(0,240),notes:e.notes||null});
  }
- const ledger=await db.query("SELECT b.initial_birds,e.type,e.quantity,e.unit FROM batches b LEFT JOIN events e ON e.batch_id=b.id WHERE b.id=$1",[b.batch_id]);
+ const ledger=await db.query("SELECT b.initial_birds,e.type,e.quantity,e.unit,e.occurred_at,e.created_at FROM batches b LEFT JOIN events e ON e.batch_id=b.id WHERE b.id=$1",[b.batch_id]);
+ const timeline=[
+  ...ledger.filter((row:any)=>row.type).map((row:any)=>({...row,isNew:false,sequence:String(row.created_at||"")})),
+  ...prepared.map((event:any,index:number)=>({...event,isNew:true,sequence:String(index).padStart(4,"0")}))
+ ].sort((a:any,b:any)=>{
+  const dateA=String(a.occurred_at||"").slice(0,10),dateB=String(b.occurred_at||"").slice(0,10);
+  if(dateA!==dateB)return dateA.localeCompare(dateB);
+  if(a.isNew!==b.isNew)return a.isNew?1:-1;
+  return a.sequence.localeCompare(b.sequence);
+ });
  let birds=Number(ledger[0]?.initial_birds||0);
  const stock=new Map<string,number>();
  const adjustBird=(type:string,n:number)=>{if(type==="chick_purchase"||type==="birds_added"||type==="transfer_in")birds+=n;else if(["mortality","bird_sale","personal_consumption","transfer_out"].includes(type))birds-=n;};
- const unitKey=(u:any)=>String(u||"").toLowerCase().startsWith("bag")?"bags":String(u||"").toLowerCase()==="kgs"?"kg":String(u||"").toLowerCase();
- for(const row of ledger){if(!row.type)continue;const n=Number(row.quantity||0);adjustBird(row.type,n);if(row.type==="feed_purchase"||row.type==="feed_used"){const key=unitKey(row.unit);stock.set(key,(stock.get(key)||0)+(row.type==="feed_purchase"?n:-n));}}
- for(const e of prepared){adjustBird(e.type,Number(e.quantity||0));if(e.type==="feed_purchase"||e.type==="feed_used"){const key=unitKey(e.unit);stock.set(key,(stock.get(key)||0)+(e.type==="feed_purchase"?Number(e.quantity): -Number(e.quantity)));}}
- if(birds<0)return NextResponse.json({error:"This entry would leave the batch with negative birds. Check the opening count and bird movements."},{status:409});
- for(const [unit,quantity] of stock)if(quantity<0)return NextResponse.json({error:"This entry would make "+unit+" feed stock negative. Record a purchase or correct the usage first."},{status:409});
+ const unitKey=(u:any)=>String(u||"").toLowerCase().startsWith("bag")||String(u||"").toLowerCase().startsWith("sack")?"bags":["kg","kgs","kilo","kilos","kilogram","kilograms"].includes(String(u||"").toLowerCase())?"kg":String(u||"").toLowerCase();
+ for(const row of timeline){
+  const n=Number(row.quantity||0);
+  adjustBird(row.type,n);
+  if(birds<0)return NextResponse.json({error:"Bird movements would make the flock negative on "+String(row.occurred_at).slice(0,10)+". Check the dated entries."},{status:409});
+  if(row.type==="feed_purchase"||row.type==="feed_used"){
+   const key=unitKey(row.unit);
+   stock.set(key,(stock.get(key)||0)+(row.type==="feed_purchase"?n:-n));
+   if((stock.get(key)||0)<0)return NextResponse.json({error:"Feed usage would make "+key+" stock negative on "+String(row.occurred_at).slice(0,10)+". Check the dated purchases and usage."},{status:409});
+  }
+ }
  const saved=await db.query("INSERT INTO events(batch_id,type,quantity,unit,amount,payment_received,occurred_at,description,notes) SELECT $1,x.type,x.quantity,x.unit,x.amount,x.payment_received,COALESCE(x.occurred_at::date,CURRENT_DATE),x.description,x.notes FROM jsonb_to_recordset($2::jsonb) AS x(type text,quantity numeric,unit text,amount numeric,payment_received numeric,occurred_at text,description text,notes text) RETURNING *",[b.batch_id,JSON.stringify(prepared)]);
  return NextResponse.json({saved},{status:201});
 }
