@@ -161,7 +161,7 @@ export async function interpretFlockEntry(input:string, context?:{batchName:stri
     ...parsed,
     clarifications,
     notice:parsed.source==="flock-tiny"
-      ?"FlockTiny local model + deterministic value extraction · review every draft before saving."
+      ?"Experimental FlockTiny suggestion + deterministic value extraction · verify the event type, quantity and amount before confirming."
       :"Flock rules engine · review every draft before saving."
   };
 }
