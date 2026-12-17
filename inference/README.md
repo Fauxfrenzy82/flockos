@@ -13,7 +13,7 @@ This is a benchmark candidate, not a claim that a 0.6B model is already accurate
 
 ## Render deployment
 
-Create a separate Render **Docker web service** from this repository with root directory `inference`, Dockerfile `./Dockerfile`, region `singapore`, and health check `/health`. The service must have enough RAM for the model weights plus inference context; the 512 MB free instance is not a safe target for this 429 MB model. A 1–2 GB RAM instance is the sensible first benchmark, which may incur a monthly charge. Do not provision a paid instance without the owner's approval.
+Create a separate Render **Docker web service** from this repository with root directory `inference`, Dockerfile `./Dockerfile`, region `singapore`, and health check `/health`. The service must have enough RAM for the model weights plus inference context; the 512 MB free instance is not a safe target for this 429 MB model. A 1–2 GB RAM instance is the sensible first benchmark. Render currently lists 1 CPU / 2 GB at $25 per month; a 512 MB instance starts at $7 but is not a safe target for the current 429 MB model. Free web services sleep after 15 minutes and use a shared 750-hour monthly allowance, so keep-alive pings are not a free always-on strategy. Do not provision a paid instance without the owner's approval.
 
 After deployment, set the Vercel environment variable:
 
