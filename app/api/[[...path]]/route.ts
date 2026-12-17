@@ -22,7 +22,7 @@ if(path==="dashboard"&&method==="GET"){
  });
  return NextResponse.json({batches:enriched,events:events.slice(0,200),aiEnabled:!!(process.env.FLOCK_MODEL_URL||process.env.QWEN_API_KEY),intelligenceMode:process.env.FLOCK_MODEL_URL?"model":process.env.QWEN_API_KEY?"legacy-model":"rules"});
 }
-if(path==="batches"&&method==="POST"){const b=await req.json(),name=String(b.name||"").trim(),n=Number(b.initial_birds);if(!name||!Number.isInteger(n)||n<1)return NextResponse.json({error:"Enter a batch name and valid starting bird count."},{status:400});const rows=await db.query("INSERT INTO batches(name,start_date,initial_birds) VALUES($1,COALESCE($2::date,CURRENT_DATE),$3) RETURNING *",[name,b.start_date||null,n]);return NextResponse.json({batch:rows[0]},{status:201});}
+if(path==="batches"&&method==="POST"){const b=await req.json(),name=String(b.name||"").trim(),n=Number(b.initial_birds);if(!name||!Number.isInteger(n)||n<0)return NextResponse.json({error:"Enter a batch name and valid starting bird count."},{status:400});const rows=await db.query("INSERT INTO batches(name,start_date,initial_birds) VALUES($1,COALESCE($2::date,CURRENT_DATE),$3) RETURNING *",[name,b.start_date||null,n]);return NextResponse.json({batch:rows[0]},{status:201});}
 if(path==="batches"&&method==="PATCH"){
  const b=await req.json();
  if(!b.id||!["active","closed"].includes(b.status))return NextResponse.json({error:"Invalid batch update"},{status:400});
