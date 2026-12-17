@@ -18,7 +18,7 @@ if(path==="dashboard"&&method==="GET"){
  const events=await db.query("SELECT e.*,b.name AS batch_name FROM events e JOIN batches b ON b.id=e.batch_id ORDER BY e.occurred_at DESC,e.created_at DESC");
  const enriched=batches.map((b:any)=>{
   const own=events.filter((e:any)=>e.batch_id===b.id);
-  return {...b,...summarizeBatch(Number(b.initial_birds),own)};
+  return {...b,...summarizeBatch(Number(b.initial_birds),own as any)};
  });
  return NextResponse.json({batches:enriched,events:events.slice(0,200),aiEnabled:!!(process.env.FLOCK_MODEL_URL||process.env.QWEN_API_KEY),intelligenceMode:process.env.FLOCK_MODEL_URL?"model":process.env.QWEN_API_KEY?"legacy-model":"rules"});
 }
