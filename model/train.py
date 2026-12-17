@@ -50,11 +50,37 @@ def build_data():
     random.shuffle(valid_rows)
     return train_rows, valid_rows
 
+def load_labelled_dataset(path, labels):
+    train_rows, valid_rows, holdout_rows = [], [], []
+    if not path:
+        return train_rows, valid_rows, holdout_rows
+    with open(path, encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            row=json.loads(line)
+            text=row.get("text")
+            label=row.get("label")
+            split=row.get("split")
+            if not isinstance(text,str) or not text.strip():
+                raise ValueError(f"Dataset line {line_number}: text must be non-empty")
+            if label not in labels:
+                raise ValueError(f"Dataset line {line_number}: unknown label {label!r}")
+            if split not in ("train","validation","holdout"):
+                raise ValueError(f"Dataset line {line_number}: split must be train, validation or holdout")
+            target={"train":train_rows,"validation":valid_rows,"holdout":holdout_rows}[split]
+            target.append((text.strip(),label))
+    return train_rows, valid_rows, holdout_rows
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--output",default="lib/flock-tiny-model.json")
+    ap.add_argument("--dataset",default=None,help="Optional labelled JSONL dataset; holdout rows are never used for training or vocabulary")
     args=ap.parse_args()
     train_rows, valid_rows = build_data()
+    real_train, real_valid, real_holdout = load_labelled_dataset(args.dataset, sorted(TEMPLATES))
+    train_rows.extend(real_train)
+    valid_rows.extend(real_valid)
     counts=collections.Counter(t for s,_ in train_rows for t in tokens(s))
     vocab={"<pad>":0,"<unk>":1}
     for word,count in counts.items():
@@ -89,6 +115,11 @@ def main():
     model.eval()
     with torch.no_grad():
         accuracy=(model(x_valid).argmax(1)==y_valid).float().mean().item()
+        holdout_accuracy=None
+        if real_holdout:
+            x_holdout=torch.tensor([encode(s) for s,_ in real_holdout],dtype=torch.long)
+            y_holdout=torch.tensor([labels.index(label) for _,label in real_holdout],dtype=torch.long)
+            holdout_accuracy=(model(x_holdout).argmax(1)==y_holdout).float().mean().item()
     layers=[model.emb.weight.detach().numpy(),model.fc1.weight.detach().numpy(),model.fc1.bias.detach().numpy(),model.fc2.weight.detach().numpy(),model.fc2.bias.detach().numpy()]
     import numpy as np, base64
     blob=b""; scales=[]; shapes=[]
@@ -96,9 +127,9 @@ def main():
         scale=float(np.max(np.abs(layer)))/127 or 1.0
         q=np.clip(np.round(layer/scale),-127,127).astype(np.int8)
         blob+=q.tobytes(); scales.append(round(scale,8)); shapes.append(list(layer.shape))
-    artifact={"version":"flock-tiny-0.1","labels":labels,"vocab":vocab,"shapes":shapes,"scales":scales,"weights_b64":base64.b64encode(blob).decode(),"max_tokens":max_tokens,"confidence_threshold":0.85,"training_examples":len(train_rows),"validation_examples":len(valid_rows),"validation_split":"held_out_templates","synthetic_validation_accuracy":round(float(accuracy),4)}
+    artifact={"version":"flock-tiny-0.1","labels":labels,"vocab":vocab,"shapes":shapes,"scales":scales,"weights_b64":base64.b64encode(blob).decode(),"max_tokens":max_tokens,"confidence_threshold":0.85,"training_examples":len(train_rows),"validation_examples":len(valid_rows),"holdout_examples":len(real_holdout),"validation_split":"held_out_templates_plus_labelled_validation","labelled_holdout_accuracy":round(float(holdout_accuracy),4) if holdout_accuracy is not None else None,"synthetic_validation_accuracy":round(float(accuracy),4)}
     out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(artifact,separators=(",",":")))
-    print(json.dumps({"output":str(out),"parameters":sum(p.numel() for p in model.parameters()),"training_examples":len(train_rows),"validation_examples":len(valid_rows),"synthetic_validation_accuracy":round(float(accuracy),4),"artifact_bytes":out.stat().st_size}))
+    print(json.dumps({"output":str(out),"parameters":sum(p.numel() for p in model.parameters()),"training_examples":len(train_rows),"validation_examples":len(valid_rows),"holdout_examples":len(real_holdout),"labelled_holdout_accuracy":round(float(holdout_accuracy),4) if holdout_accuracy is not None else None,"synthetic_validation_accuracy":round(float(accuracy),4),"artifact_bytes":out.stat().st_size}))
 
 if __name__=="__main__": main()
