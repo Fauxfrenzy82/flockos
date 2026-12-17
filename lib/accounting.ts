@@ -2,8 +2,6 @@ export type LedgerEvent = {
   type:string; quantity:number|null; unit:string|null; amount:number|null;
   payment_received?:number|null; occurred_at?:string; description?:string;
 };
-const birdAdds=new Set(["chick_purchase","birds_added","transfer_in"]);
-const birdOuts=new Set(["mortality","bird_sale","personal_consumption","transfer_out"]);
 const directExpenses=new Set(["vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense"]);
 const incomeTypes=new Set(["bird_sale","other_income"]);
 const round=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
@@ -12,7 +10,6 @@ export function summarizeBatch(initialBirds:number, events:LedgerEvent[]) {
   const sum=(fn:(e:LedgerEvent)=>number)=>events.reduce((a,e)=>a+fn(e),0);
   const qty=(e:LedgerEvent)=>Number(e.quantity||0);
   const amount=(e:LedgerEvent)=>Number(e.amount||0);
-  const birdPurchases=events.filter(e=>e.type==="chick_purchase"&&qty(e)>0);
   const purchasedBirds=sum(e=>e.type==="chick_purchase"?qty(e):0);
   const addedBirds=sum(e=>e.type==="birds_added"||e.type==="transfer_in"?qty(e):0);
   const deaths=sum(e=>e.type==="mortality"?qty(e):0);
@@ -34,7 +31,8 @@ export function summarizeBatch(initialBirds:number, events:LedgerEvent[]) {
     const unitCost=boughtQty?boughtValue/boughtQty:null;
     return {unit,bought:boughtQty,used:usedQty,onHand:round(boughtQty-usedQty),unitCost:unitCost===null?null:round(unitCost),closingValue:unitCost===null?null:round(Math.max(0,boughtQty-usedQty)*unitCost),consumedValue:unitCost===null?null:round(usedQty*unitCost)};
   });
-  const feedConsumedValue=feedInventory.every(x=>x.consumedValue!==null)?round(feedInventory.reduce((a,x)=>a+Number(x.consumedValue),0)):null;
+  const hasFeedRecords=events.some(e=>e.type==="feed_purchase"||e.type==="feed_used");
+  const feedConsumedValue=hasFeedRecords&&feedInventory.every(x=>x.consumedValue!==null)?round(feedInventory.reduce((a,x)=>a+Number(x.consumedValue),0)):null;
   const feedClosingValue=feedInventory.every(x=>x.closingValue!==null)?round(feedInventory.reduce((a,x)=>a+Number(x.closingValue),0)):null;
   const saleValue=sum(e=>e.type==="bird_sale"?amount(e):0);
   const otherIncome=sum(e=>e.type==="other_income"?amount(e):0);
