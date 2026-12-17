@@ -80,3 +80,17 @@ test("FlockTiny distinguishes manure income from bird sales",()=>{
   assert.equal(result.events[0].amount,40000);
   assert.equal(result.events[0].payment_received,40000);
 });
+
+test("FlockTiny extracts feed quantity after a money amount",()=>{
+  const result=parseFlockEntry("paid 180k for four sacks of growers feed");
+  assert.equal(result.events[0]?.type,"feed_purchase");
+  assert.equal(result.events[0]?.quantity,4);
+  assert.equal(result.events[0]?.amount,180000);
+});
+
+test("FlockTiny does not read a bird count as the sale amount",()=>{
+  const result=parseFlockEntry("the market buyer owes 50k for 3 chickens");
+  assert.equal(result.events[0]?.type,"bird_sale");
+  assert.equal(result.events[0]?.quantity,3);
+  assert.equal(result.events[0]?.amount,50000);
+});
