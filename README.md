@@ -26,7 +26,7 @@ Train with `python model/train.py --output lib/flock-tiny-model.json`. See [mode
 - Chick, feed and operating costs are allocated across sold, lost and retained birds for production-cost valuation.
 - Cash received/paid is separate from sale value and incurred cost; unknown payment status is not silently treated as cash.
 - Opening flock value and the cost of each addition/transfer are captured where known; batch profit remains unavailable when any required cost basis, feed valuation, or stock balance is incomplete.
-- Batch event submission validates bird/feed balances and writes a multi-event entry atomically.
+- Event submission checks bird and feed balances in date order (including backdated entries) before inserting a multi-event journal entry in one SQL statement. Simultaneous writes still need a database-level per-batch lock before multi-user use.
 
 ## Access mode
 PIN activation is disabled temporarily at the owner's request. The dashboard and API are currently open to anyone with the URL; restore authentication before using this with private or financially sensitive records.
