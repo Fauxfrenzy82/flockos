@@ -72,7 +72,7 @@ function parseClause(s: string): FlockDraft | null {
   if (consumed) return {type:"personal_consumption",quantity:numberOf(consumed[1]),unit:"birds",amount:null,occurred_at:date,description:"Personal consumption: "+numberOf(consumed[1])+" birds",missing:[]};
 
   const sale = s.match(new RegExp("(?:sold|sell)\\s+("+numberPattern+")\\s+(?:birds?|chickens?)?(?:\\s+(?:for|at)\\s+("+moneyPattern+"))?(?:.*?\\b(?:received|got)\\s+("+moneyPattern+"))?"));
-  if (sale) return {type:"bird_sale",quantity:numberOf(sale[1]),unit:"birds",amount:moneyOf(sale[2]||""),payment_received:/(?:no payment|not paid|unpaid|no cash|nothing received|not received)/.test(s)?0:moneyOf(sale[3]||""),occurred_at:date,description:"Sold "+numberOf(sale[1])+" birds",missing:sale[2]?[]:["amount"]};
+  if (sale) return {type:"bird_sale",quantity:numberOf(sale[1]),unit:"birds",amount:moneyOf(sale[2]||""),payment_received:/no payment|not paid|unpaid|no cash|nothing received|not received|owes|owing|on credit|pay later|to pay later/i.test(s)?0:moneyOf(sale[3]||""),occurred_at:date,description:"Sold "+numberOf(sale[1])+" birds",missing:sale[2]?[]:["amount"]};
 
   const personal = s.match(new RegExp("(?:kept|took)\\s+("+numberPattern+")\\s+(?:birds?|chickens?)\\s+(?:for\\s+)?(?:home|personal use)"));
   if (personal) return {type:"personal_consumption",quantity:numberOf(personal[1]),unit:"birds",amount:null,occurred_at:date,description:"Personal consumption: "+numberOf(personal[1])+" birds",missing:[]};
@@ -123,7 +123,7 @@ function modelDraft(part:string):FlockDraft|null {
   let payment_received:number|null=null;
   if(type==="bird_sale") {
     const paid=part.match(/(?:received|paid|cash(?: of)?|deposit(?: of)?)\s+((?:ugx\s*)?\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|m|million)?)/i);
-    payment_received=/no payment|not paid|unpaid|no cash|nothing received|not received/i.test(part)?0:paid?moneyOf(paid[1]):null;
+    payment_received=/no payment|not paid|unpaid|no cash|nothing received|not received|owes|owing|on credit|pay later|to pay later/i.test(part)?0:paid?moneyOf(paid[1]):null;
   } else if(["chick_purchase","birds_added","transfer_in","feed_purchase","vaccination","medicine","labour","transport","utilities","bedding","equipment","other_expense"].includes(type)) {
     payment_received=/\bpaid\b|\bspent\b/i.test(part)&&amount!==null?amount:null;
   } else if(type==="other_income") {
