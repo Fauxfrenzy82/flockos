@@ -32,24 +32,24 @@ function numberOf(raw: string): number {
 }
 function moneyOf(raw: string): number | null {
   if (!raw) return null;
-  const s = raw.toLowerCase().replace(/ugx|shs?\\.?/g,"").replace(/,/g,"").trim();
-  const m = s.match(/(\\d+(?:\\.\\d+)?)\\s*(k|thousand|m|million)?/);
+  const s = raw.toLowerCase().replace(/ugx|shs?\.?/g,"").replace(/,/g,"").trim();
+  const m = s.match(/(\d+(?:\.\d+)?)\s*(k|thousand|m|million)?/);
   if (!m) return null;
   const factor = m[2] === "k" || m[2] === "thousand" ? 1000 : m[2] === "m" || m[2] === "million" ? 1000000 : 1;
   return Math.round(Number(m[1]) * factor);
 }
 function eventDate(s: string): string {
-  if (/\\byesterday\\b/.test(s)) return new Date(Date.now()-86400000).toISOString().slice(0,10);
-  const explicit = s.match(/\\b(20\\d{2}-\\d{2}-\\d{2})\\b/);
+  if (/\byesterday\b/.test(s)) return new Date(Date.now()-86400000).toISOString().slice(0,10);
+  const explicit = s.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   if (explicit) return explicit[1];
   return today();
 }
 function clauses(input: string): string[] {
   const normalized = input.toLowerCase().replace(/\b(shillings?|shs)\b/g,"ugx").trim();
   return normalized
-    .replace(/[;\\n]+/g,"|")
-    .replace(/\\.\\s+/g,"|")
-    .replace(/\\s+and\\s+(?=(?:\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s+(?:birds?|chicks?|chickens?|bags?|kgs?|kg|litres?|crates?)\\b)/g,"|")
+    .replace(/[;\n]+/g,"|")
+    .replace(/\.\s+/g,"|")
+    .replace(/\s+and\s+(?=(?:\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:birds?|chicks?|chickens?|bags?|kgs?|kg|litres?|crates?)\b)/g,"|")
     .split("|").map(x=>x.trim()).filter(Boolean);
 }
 
@@ -144,7 +144,7 @@ export async function interpretFlockEntry(input: string) {
     const valid=result.events.filter((e:any)=>FLOCK_EVENT_TYPES.includes(e.type)&&typeof e.description==="string").map((e:any)=>({
       ...e,quantity:e.quantity==null?null:Number(e.quantity),amount:e.amount==null?null:Number(e.amount),
       payment_received:e.payment_received==null?null:Number(e.payment_received),
-      occurred_at:/^\\d{4}-\\d{2}-\\d{2}$/.test(e.occurred_at)?e.occurred_at:today(),
+      occurred_at:/^\d{4}-\d{2}-\d{2}$/.test(e.occurred_at)?e.occurred_at:today(),
       missing:Array.isArray(e.missing)?e.missing:[]
     }));
     return {events:valid,unmatched:parsed.unmatched,clarifications:result.clarifications,source:"model" as const,notice:"Flock intelligence model · validate the editable draft before saving."};
